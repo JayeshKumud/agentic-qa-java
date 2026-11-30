@@ -69,6 +69,12 @@ The `https://` URL must be a **transport connector** of the broker (a `<transpor
 broker connections: a JMS client cannot send or read messages through them. Ask the broker team for the connector URL
 if all you have is the console address.
 
+The URL may carry the login, as in `https://user:password@dev-api.example.com:8443`. `MqUtil` then takes the user name
+and password from the URL (they win over `mq.username`/`mq.password`), connects with the URL without them, and logs
+only that URL. Write special characters as percent-escapes if the URL is built elsewhere (`@` = `%40`, `#` = `%23`,
+`%` = `%25`); a raw `@`, `:` or `/` in the password also works. The login is the broker (JMS) login, sent inside the
+connection; it is not an HTTP basic-auth header.
+
 If the broker's certificate is not signed by a CA the JVM already trusts (a self-signed or company certificate), the
 connection fails with `PKIX path building failed`. Put the certificate in a trust store and point `mq.trustStore` at it:
 

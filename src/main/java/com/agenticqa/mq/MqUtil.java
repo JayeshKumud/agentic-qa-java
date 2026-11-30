@@ -73,6 +73,10 @@ public class MqUtil implements AutoCloseable {
     /**
      * Connects to the broker; for ssl:// and https:// URLs the server certificate is checked against the trust store.
      *
+     * <p>The URL may carry the login: {@code https://user:password@host:8443}. Then that user name and password are
+     * used (instead of the username/password arguments), the broker is called without them in the URL, and only the
+     * URL without them is logged. Percent-escapes in the user name and password are decoded ({@code %40} = {@code @}).
+     *
      * @param url                broker URL: tcp://host:61616, ssl://host:61617, http://host:8080 or https://host:8443
      * @param trustStore         trust store file (.jks or .p12) holding the broker's certificate or its CA; null = the
      *                           JVM's default trust store
@@ -82,10 +86,12 @@ public class MqUtil implements AutoCloseable {
                   String trustStore, String trustStorePassword) {
         this.outQueue = outQueue;
         this.receiveTimeoutMs = receiveTimeoutMs;
+        BrokerUrl broker = BrokerUrl.parse(url);
+        String safeUrl = broker.url();
         try {
-            ActiveMQSslConnectionFactory factory = new ActiveMQSslConnectionFactory(url);
-            factory.setUserName(username);
-            factory.setPassword(password);
+            ActiveMQSslConnectionFactory factory = new ActiveMQSslConnectionFactory(safeUrl);
+            factory.setUserName(broker.username() != null ? broker.username() : username);
+            factory.setPassword(broker.username() != null ? broker.password() : password);
             factory.setTrustAllPackages(true);
             if (trustStore != null && !trustStore.isBlank()) {
                 factory.setTrustStore(trustStore);
@@ -93,9 +99,49 @@ public class MqUtil implements AutoCloseable {
             }
             this.connection = factory.createConnection();
             this.connection.start();
-            log.info("Connected to ActiveMQ {}", url);
+            log.info("Connected to ActiveMQ {}", safeUrl);
         } catch (Exception e) {
-            throw new IllegalStateException("Cannot connect to ActiveMQ " + url + ": " + e.getMessage(), e);
+            throw new IllegalStateException("Cannot connect to ActiveMQ " + safeUrl + ": "
+                    + broker.mask(e.getMessage()), e);
+        }
+    }
+
+    /**
+     * A broker URL split into the URL without the login and the user name and password it carried (null if none).
+     */
+    record BrokerUrl(String url, String username, String password) {
+
+        /** Splits {@code scheme://user:password@host...}; a URL without {@code user@} comes back unchanged. */
+        static BrokerUrl parse(String url) {
+            int start = url.indexOf("://");
+            if (start < 0) {
+                return new BrokerUrl(url, null, null);
+            }
+            start += 3;
+            // the login ends at the last '@' before the query, so a password may hold '@', ':' or '/'
+            int query = url.indexOf('?', start);
+            int at = url.lastIndexOf('@', (query < 0 ? url.length() : query) - 1);
+            if (at < start) {
+                return new BrokerUrl(url, null, null);
+            }
+            String login = url.substring(start, at);
+            int colon = login.indexOf(':');
+            String user = decode(colon < 0 ? login : login.substring(0, colon));
+            String pass = colon < 0 ? null : decode(login.substring(colon + 1));
+            return new BrokerUrl(url.substring(0, start) + url.substring(at + 1), user, pass);
+        }
+
+        /** The text with the password (raw and decoded) replaced by ****, for error messages. */
+        String mask(String text) {
+            if (text == null || password == null || password.isEmpty()) {
+                return text;
+            }
+            return text.replace(password, "****");
+        }
+
+        private static String decode(String s) {
+            // URLDecoder turns '+' into a space; a '+' in a URL login is a plain '+'
+            return java.net.URLDecoder.decode(s.replace("+", "%2B"), StandardCharsets.UTF_8);
         }
     }
 
