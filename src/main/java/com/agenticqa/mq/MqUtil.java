@@ -1,7 +1,7 @@
 package com.agenticqa.mq;
 
 import com.agenticqa.config.Settings;
-import org.apache.activemq.ActiveMQConnectionFactory;
+import org.apache.activemq.ActiveMQSslConnectionFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -56,7 +56,7 @@ public class MqUtil implements AutoCloseable {
     /**
      * Connects to the broker.
      *
-     * @param url      broker URL, e.g. tcp://host:61616
+     * @param url      broker URL, e.g. tcp://host:61616 or https://host:8443
      * @param username user name
      * @param password password
      * @param outQueue default out queue name (may be null)
@@ -67,23 +67,46 @@ public class MqUtil implements AutoCloseable {
 
     /** Same as {@link #MqUtil(String, String, String, String)} with the wait per read in milliseconds. */
     public MqUtil(String url, String username, String password, String outQueue, long receiveTimeoutMs) {
+        this(url, username, password, outQueue, receiveTimeoutMs, null, null);
+    }
+
+    /**
+     * Connects to the broker; for ssl:// and https:// URLs the server certificate is checked against the trust store.
+     *
+     * @param url                broker URL: tcp://host:61616, ssl://host:61617, http://host:8080 or https://host:8443
+     * @param trustStore         trust store file (.jks or .p12) holding the broker's certificate or its CA; null = the
+     *                           JVM's default trust store
+     * @param trustStorePassword trust store password (may be null)
+     */
+    public MqUtil(String url, String username, String password, String outQueue, long receiveTimeoutMs,
+                  String trustStore, String trustStorePassword) {
         this.outQueue = outQueue;
         this.receiveTimeoutMs = receiveTimeoutMs;
         try {
-            ActiveMQConnectionFactory factory = new ActiveMQConnectionFactory(username, password, url);
+            ActiveMQSslConnectionFactory factory = new ActiveMQSslConnectionFactory(url);
+            factory.setUserName(username);
+            factory.setPassword(password);
             factory.setTrustAllPackages(true);
+            if (trustStore != null && !trustStore.isBlank()) {
+                factory.setTrustStore(trustStore);
+                factory.setTrustStorePassword(trustStorePassword);
+            }
             this.connection = factory.createConnection();
             this.connection.start();
             log.info("Connected to ActiveMQ {}", url);
-        } catch (JMSException e) {
+        } catch (Exception e) {
             throw new IllegalStateException("Cannot connect to ActiveMQ " + url + ": " + e.getMessage(), e);
         }
     }
 
-    /** Connects with mq.url, mq.username, mq.password, mq.outQueue and mq.receiveTimeoutMs from the settings. */
+    /**
+     * Connects with mq.url, mq.username, mq.password, mq.outQueue, mq.receiveTimeoutMs, mq.trustStore and
+     * mq.trustStorePassword from the settings.
+     */
     public static MqUtil fromSettings() {
         return new MqUtil(Settings.require("mq.url"), Settings.get("mq.username"), Settings.get("mq.password"),
-                Settings.get("mq.outQueue"), Settings.getInt("mq.receiveTimeoutMs", 2000));
+                Settings.get("mq.outQueue"), Settings.getInt("mq.receiveTimeoutMs", 2000),
+                Settings.get("mq.trustStore"), Settings.get("mq.trustStorePassword"));
     }
 
     /** The default out queue (mq.outQueue). */

@@ -39,17 +39,42 @@ any of them for one run with `-D` (for example `-Dmq.url=...`).
 | Key | Environment variable | Default | Meaning |
 |---|---|---|---|
 | `mq.enabled` | `MQ_ENABLED` | `false` | when false, `@mq` scenarios are **skipped**, so runs without a broker don't fail |
-| `mq.url` | `MQ_URL` | `tcp://localhost:61616` | broker URL (`tcp://` or `ssl://`) |
+| `mq.url` | `MQ_URL` | `tcp://localhost:61616` | broker URL: `tcp://`, `ssl://`, `http://` or `https://` (see [HTTPS and SSL](#https-and-ssl)) |
 | `mq.username` | `MQ_USERNAME` | `admin` | user name |
 | `mq.password` | `MQ_PASSWORD` | `admin` | password: keep it in the environment variable, not in a file |
 | `mq.outQueue` | `MQ_OUT_QUEUE` | `OUT.QUEUE` | the queue the steps mean by `"out"` |
 | `mq.receiveTimeoutMs` | | `2000` | how long "read all" waits for the next message before it stops |
+| `mq.trustStore` | `MQ_TRUSTSTORE` | (empty) | `ssl://` and `https://` only: trust store file (`.jks` or `.p12`) with the broker's certificate or its CA; empty = the JVM's default trust store |
+| `mq.trustStorePassword` | `MQ_TRUSTSTORE_PASSWORD` | (empty) | the trust store's password |
 
 ## Running
 
 ```powershell
 $env:MQ_URL="tcp://host:61616"; $env:MQ_USERNAME="user"; $env:MQ_PASSWORD="secret"; $env:MQ_OUT_QUEUE="MY.OUT.QUEUE"
 mvn test -Dtest=TestRunner -Dmq.enabled=true -Dcucumber.filter.tags="@mq"
+```
+
+## HTTPS and SSL
+
+`MqUtil` connects over any of these broker transports:
+
+| URL | Transport | Typical port |
+|---|---|---|
+| `tcp://host:61616` | OpenWire | 61616 |
+| `ssl://host:61617` | OpenWire over TLS | 61617 |
+| `http://host:8080`, `https://host:8443` | OpenWire over HTTP(S) (`activemq-http`) | whatever the broker's `http`/`https` transport connector uses |
+
+The `https://` URL must be a **transport connector** of the broker (a `<transportConnector uri="https://...">` in its
+`activemq.xml`). The web console (`https://host:8161/admin`, `:8162`) and the REST/Jolokia API (`/api/...`) are not
+broker connections: a JMS client cannot send or read messages through them. Ask the broker team for the connector URL
+if all you have is the console address.
+
+If the broker's certificate is not signed by a CA the JVM already trusts (a self-signed or company certificate), the
+connection fails with `PKIX path building failed`. Put the certificate in a trust store and point `mq.trustStore` at it:
+
+```powershell
+keytool -importcert -alias mq-broker -file broker.crt -keystore mq-truststore.p12 -storetype PKCS12 -storepass changeit -noprompt
+$env:MQ_URL="https://host:8443"; $env:MQ_TRUSTSTORE="C:\certs\mq-truststore.p12"; $env:MQ_TRUSTSTORE_PASSWORD="changeit"
 ```
 
 Tag MQ scenarios `@mq`, which turns the skip on when `mq.enabled=false` and closes the connection after the scenario.
