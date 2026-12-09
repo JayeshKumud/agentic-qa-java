@@ -37,8 +37,8 @@ public final class UniqueData {
     /**
      * Makes a readable name unique.
      *
-     * @param base the readable part, for example "Ada Lovelace"
-     * @return for example "Ada Lovelace 3f9a1c2b"
+     * @param base the readable part, for example "Name A"
+     * @return for example "Name A 3f9a1c2b"
      */
     public static String uniqueName(String base) {
         return base + " " + token();
@@ -47,8 +47,8 @@ public final class UniqueData {
     /**
      * Derives an email from a (unique) name.
      *
-     * @param name the name, for example "Ada Lovelace 3f9a1c2b"
-     * @return for example ada-lovelace-3f9a1c2b@example.test
+     * @param name the name, for example "Name A 3f9a1c2b"
+     * @return for example name-a-3f9a1c2b@example.test
      */
     public static String emailFor(String name) {
         String slug = name.toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");

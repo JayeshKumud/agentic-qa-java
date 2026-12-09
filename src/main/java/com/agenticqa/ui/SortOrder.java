@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
  *   <tr><td>DATE</td><td>{@code 2026-01-31}, {@code 31/01/2026}, {@code 31 Jan 2026}, {@code 27/05/2011 x1:06}</td>
  *       <td>by date and time (day first by default)</td></tr>
  *   <tr><td>TIME</td><td>{@code 5:22}, {@code K5:22}, {@code 14:05:30}, {@code 2:30 pm}</td><td>by time</td></tr>
- *   <tr><td>TEXT</td><td>{@code Ada}, {@code alan}, {@code Grace Hopper}</td><td>alphabetically, ignoring case and accents</td></tr>
+ *   <tr><td>TEXT</td><td>{@code abc}, {@code Abd}, {@code Ébe}</td><td>alphabetically, ignoring case and accents</td></tr>
  *   <tr><td>NATURAL</td><td>{@code A1:3}, {@code C10:75}, {@code Item 10}</td><td>text, with the numbers inside as numbers</td></tr>
  * </table>
  * A date or a time is found anywhere in a cell, whatever is around it: {@code 27/05/2011 x1:06} is 27 May 2011,

@@ -76,10 +76,10 @@ public interface PageComponents {
 
     /**
      * A locator of this page object by its name, for steps that name an element in the feature
-     * ({@code I use the grid in "bookingsGrid"}): a public method without parameters that returns a Locator, or a
+     * ({@code I use the grid in "firstGrid"}): a public method without parameters that returns a Locator, or a
      * Locator field.
      *
-     * @param name the method or field name, for example "bookingsGrid"
+     * @param name the method or field name, for example "firstGrid"
      * @return the locator
      * @throws IllegalArgumentException listing the page's locators if there is none with that name
      */
@@ -143,11 +143,11 @@ public interface PageComponents {
 
     /**
      * The grid in an element of this page, by the locator's name, for windows with several grids that no column
-     * tells apart, and for the step "I use the grid in ...": {@code pricePage.gridIn("bookingsGrid")}. The element is
-     * a locator of this page object ({@link #locatorNamed}): the element around the grid ({@code "#bookings"}) or
-     * the grid element itself ({@code "#bookings .ag-root-wrapper"}).
+     * tells apart, and for the step "I use the grid in ...": {@code pricePage.gridIn("firstGrid")}. The element is
+     * a locator of this page object ({@link #locatorNamed}): the element around the grid ({@code "#first-grid"}) or
+     * the grid element itself ({@code "#first-grid .ag-root-wrapper"}).
      *
-     * @param containerName the locator's name, for example "bookingsGrid"
+     * @param containerName the locator's name, for example "firstGrid"
      * @return the grid in that element
      * @throws IllegalArgumentException if the page object has no locator with that name
      */
@@ -156,7 +156,7 @@ public interface PageComponents {
     }
 
     /**
-     * The grid in an element of this page: {@code pricePage.gridIn(pricePage.bookingsGrid(), "bookingsGrid")}.
+     * The grid in an element of this page: {@code pricePage.gridIn(pricePage.firstGrid, "firstGrid")}.
      * The element is never healed.
      *
      * @param container the element around the grid, or the grid element itself
@@ -169,7 +169,7 @@ public interface PageComponents {
 
     /**
      * The grid of this page object's window that has a column with this header, for windows with several grids:
-     * {@code pricePage.grid("Booking").waitUntilLoaded()}. Pick a column only that grid has.
+     * {@code pricePage.grid("Header 1").waitUntilLoaded()}. Pick a column only that grid has.
      *
      * @param column the header text of one of that grid's columns, exactly as shown
      * @return that grid

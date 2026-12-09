@@ -20,19 +20,19 @@ import static org.testng.Assert.assertTrue;
  * <pre>
  * Then the Price grid is loaded
  * When I check the Price grid rows matching
- *   | Booking | Booking A |
- *   | Status  | Open      |
+ *   | Header 1 | Value A |
+ *   | Header 2 | Value Z |
  * When I uncheck the Price grid rows matching
  * Then the Price grid rows matching are checked
  * Then the Price grid rows matching are not checked
- * Then in the Price grid rows matching, "Status" is "Open"
+ * Then in the Price grid rows matching, "Header 2" is "Value Z"
  * Then in the Price grid rows matching, "Range" contains "TESTRANGE"
  * When I check "Select" in the Price grid rows with a "PRICE1" Price div for the units
  *   | TEST1 |
  *   | TEST2 |
- * Then the "Price" cells of the Price grid rows matching show the "TEST1" selection
- * Then the Price grid rows matching have "span.something:text-is('TEST')" in column "Price"
- * When I click the "link" in column "Customer" of the Price grid rows matching
+ * Then the "Header 4" cells of the Price grid rows matching show the "TEST1" selection
+ * Then the Price grid rows matching have "span.something:text-is('TEST')" in column "Header 4"
+ * When I click the "link" in column "Header 3" of the Price grid rows matching
  * </pre>
  * For the grid of whichever window the scenario is on, use {@link GridSteps}.
  */
@@ -127,8 +127,8 @@ public class PriceSteps {
     /**
      * Checks a column in every Price grid row that shows all the table's values:
      * <pre>
-     * Then in the Price grid rows matching, "Status" is "Open"
-     *   | Booking | Booking A |
+     * Then in the Price grid rows matching, "Header 2" is "Value Z"
+     *   | Header 1 | Value A |
      * </pre>
      *
      * @param targetHeader the column to check in those rows
@@ -146,7 +146,7 @@ public class PriceSteps {
     }
 
     /**
-     * Ticks the checkbox in a column of the Price grid rows of the table's units whose Price cell holds a div whose
+     * Ticks the checkbox in a column of the Price grid rows of the table's units whose Header 4 cell holds a div whose
      * class contains a text ({@link com.agenticqa.ui.PricePage#checkboxesWithPriceDiv}); a unit without such a row is
      * skipped:
      * <pre>
@@ -173,7 +173,7 @@ public class PriceSteps {
      * ({@link com.agenticqa.ui.PricePage#cellContaining}): the text may be anywhere in the cell, case-sensitive.
      * <pre>
      * Then in the Price grid rows matching, "Range" contains "TESTRANGE"
-     *   | Booking | Booking A |
+     *   | Header 1 | Value A |
      * </pre>
      *
      * @param header the column to look in
@@ -190,9 +190,9 @@ public class PriceSteps {
      * ({@link com.agenticqa.ui.PricePage#verifySelectionShown}). The Splited column shows ranges such as "10->20":
      * "10" or "20" matches either side, "10->20" only that range.
      * <pre>
-     * Then the "Price" cells of the Price grid rows matching show the "TEST1" selection
-     *   | Booking | Booking A |
-     *   | Splited | 10        |
+     * Then the "Header 4" cells of the Price grid rows matching show the "TEST1" selection
+     *   | Header 1 | Value A |
+     *   | Splited  | 10      |
      * </pre>
      *
      * @param targetHeader the column whose cells must hold the div
@@ -209,8 +209,8 @@ public class PriceSteps {
      * visible ({@link com.agenticqa.ui.PricePage#elementsInCell}): at least one such element, at any depth in the
      * cell. The selector is CSS, with Playwright's text pseudo-classes:
      * <pre>
-     * Then the Price grid rows matching have "span.something:text-is('TEST')" in column "Price"
-     *   | Booking | Booking A |
+     * Then the Price grid rows matching have "span.something:text-is('TEST')" in column "Header 4"
+     *   | Header 1 | Value A |
      * </pre>
      * {@code span.something} = a span with the class something; {@code :text-is('TEST')} = text exactly TEST;
      * {@code :has-text('TEST')} = text contains TEST, any case; {@code span[class*='some']} = class contains some.
@@ -228,7 +228,7 @@ public class PriceSteps {
 
     /**
      * Clicks an element of a type in a given column of the first matching Price grid row:
-     * {@code When I click the "link" in column "Customer" of the Price grid rows matching} + table.
+     * {@code When I click the "link" in column "Header 3" of the Price grid rows matching} + table.
      *
      * @param elementType  checkbox, radio, button, link, input, dropdown, image, or a CSS selector
      * @param targetHeader the column that holds the element, by its header text

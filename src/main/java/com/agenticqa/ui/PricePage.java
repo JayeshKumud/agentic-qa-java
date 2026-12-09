@@ -26,11 +26,11 @@ import java.util.regex.Pattern;
  * the cells, not on the rows (an AG Grid row has a pinned and a scrolling part, and only one holds the column):
  * <pre>
  * GridLibrary grid = pricePage.grid().waitUntilLoaded();
- * Locator rows = grid.rows(Map.of("Booking", "Booking A"));
- * for (Locator price : grid.cellIn(rows, "Price").all()) {     // one Price cell per matching row
- *     CommonActions.assertVisible(price, "a Price cell of the Booking A rows");
+ * Locator rows = grid.rows(Map.of("Header 1", "Value A"));
+ * for (Locator cell : grid.cellIn(rows, "Header 4").all()) {     // one Header 4 cell per matching row
+ *     CommonActions.assertVisible(cell, "a Header 4 cell of the Value A rows");
  * }
- * List&lt;Locator&gt; bookings = grid.cellIn(rows, "Booking").all(); // same rows, same order
+ * List&lt;Locator&gt; values = grid.cellIn(rows, "Header 1").all(); // same rows, same order
  * </pre>
  */
 public class PricePage implements PageComponents {
@@ -58,7 +58,7 @@ public class PricePage implements PageComponents {
             "TEST1", ":scope > div[class*='model1']",
             "TEST2", ":scope > div[class*='model2']");
 
-    /** The TEST1 marker, a div anywhere in a Price cell whose class contains TEST1 (never healed). */
+    /** The TEST1 marker, a div anywhere in a Header 4 cell whose class contains TEST1 (never healed). */
     public static final String TEST1_MARKER = "div[class*='TEST1']";
 
     /** The window; its locators heal. */
@@ -144,7 +144,7 @@ public class PricePage implements PageComponents {
 
     /**
      * Selects bookings in the TEST1 dropdown ({@link #dropdownInput}): opens it and clicks each option, the li whose p shows
-     * that text: {@code pricePage.selectBookings("Booking A", "Booking B")}. The list is left open; close it with
+     * that text: {@code pricePage.selectBookings("Value A", "Value B")}. The list is left open; close it with
      * {@link #closeDropdown()}, or use {@link #applySearchs}.
      *
      * @param bookings the option texts, exactly as shown
@@ -168,7 +168,7 @@ public class PricePage implements PageComponents {
     }
 
     /**
-     * Selects bookings and days, closing each list with Escape: {@code pricePage.applySearchs(List.of("Booking A"),
+     * Selects bookings and days, closing each list with Escape: {@code pricePage.applySearchs(List.of("Value A"),
      * List.of("Monday", "Friday"))}. The bookings list is closed before the days dropdown is opened, so it cannot
      * cover the days input, and the days list is closed at the end, so the next step sees the page.
      *
@@ -220,9 +220,9 @@ public class PricePage implements PageComponents {
 
     /**
      * Waits for the grid to load, searches a column for a value and ticks the checkbox in a given column of every
-     * row that shows it: {@code pricePage.checkGridRow("Booking", "Booking A", "Select")}.
+     * row that shows it: {@code pricePage.checkGridRow("Header 1", "Value A", "Select")}.
      *
-     * @param searchHeader   the column to search, by its header text, for example "Booking"
+     * @param searchHeader   the column to search, by its header text, for example "Header 1"
      * @param value          the value to find in it, exactly as shown
      * @param checkboxHeader the column that holds the checkbox, by its header text
      * @return this page
@@ -238,14 +238,14 @@ public class PricePage implements PageComponents {
      * Checks that the cell of column {@code targetHeader} in every Price grid row matching {@code match} holds the
      * div of a selection: for TEST1 the cell's div whose class contains model1, for TEST2 the one whose class
      * contains model2 ({@link #SELECTION_DIVS}):
-     * {@code pricePage.verifySelectionShown(Map.of("Booking", "Booking A", "Splited", "10"), "TEST1", "Price")}.
+     * {@code pricePage.verifySelectionShown(Map.of("Header 1", "Value A", "Splited", "10"), "TEST1", "Header 4")}.
      * <p>
      * The {@value #SPLIT_HEADER} column shows ranges such as "10->20": a single value ("10" or "20") matches a row
      * if either side is that value, and a range ("10->20") matches only that range. Other columns match as usual.
      *
      * @param match        column header text to the value that column must show
      * @param selection    TEST1 or TEST2 (case ignored)
-     * @param targetHeader the column whose cells must hold the div, for example "Price"
+     * @param targetHeader the column whose cells must hold the div, for example "Header 4"
      * @return this page
      * @throws AssertionError           if no row matches, or a matching cell does not hold the div
      * @throws IllegalArgumentException if the selection is not TEST1 or TEST2
@@ -291,7 +291,7 @@ public class PricePage implements PageComponents {
      * The cells of column {@code targetHeader} in the Price grid rows that match {@code match} and are TEST1 rows.
      * It matches first, then filters: of the rows showing every value of {@code match}, it keeps those whose
      * {@value #MARKER_HEADER} cell holds a div whose class contains TEST1 ({@link #TEST1_MARKER}):
-     * {@code pricePage.test1Cells(Map.of("Booking", "Booking A"), "Status")}.
+     * {@code pricePage.test1Cells(Map.of("Header 1", "Value A"), "Header 2")}.
      *
      * @param match        column header text to the value that column must show
      * @param targetHeader the column whose cells are wanted
@@ -320,7 +320,7 @@ public class PricePage implements PageComponents {
 
     /**
      * The cells of column {@code header} in the Price grid rows matching {@code match} whose text contains
-     * {@code text} (case-sensitive): {@code pricePage.cellsContaining(Map.of("Booking", "Booking A"), "Range",
+     * {@code text} (case-sensitive): {@code pricePage.cellsContaining(Map.of("Header 1", "Value A"), "Range",
      * "TESTRANGE")}.
      *
      * @param match  column header text to the value that column must show
@@ -342,7 +342,7 @@ public class PricePage implements PageComponents {
 
     /**
      * The same cells as {@link #cellsContaining}, as one filtered Locator instead of a list:
-     * {@code pricePage.cellContaining(Map.of("Booking", "Booking A"), "Range", "TESTRANGE")}. The filter runs in
+     * {@code pricePage.cellContaining(Map.of("Header 1", "Value A"), "Range", "TESTRANGE")}. The filter runs in
      * the browser on every use, so the Locator follows the grid after a refresh. The text is matched the same way:
      * contained anywhere in the cell, case-sensitive, taken literally.
      * <p>
@@ -369,16 +369,16 @@ public class PricePage implements PageComponents {
      * The elements a CSS selector finds inside the {@code header} cells of the Price grid rows matching
      * {@code match}, at any depth in the cell:
      * <pre>
-     * pricePage.elementsInCell(Map.of("Booking", "Booking A"), "Price", "span.something").first().click();
-     * pricePage.elementsInCell(match, "Price", "span[class*='price']");   // class contains "price"
-     * pricePage.elementsInCell(match, "Status", "div.badge.active");       // both classes
-     * pricePage.elementsInCell(match, "Status", "span[title='Locked']");   // any attribute
+     * pricePage.elementsInCell(Map.of("Header 1", "Value A"), "Header 4", "span.something").first().click();
+     * pricePage.elementsInCell(match, "Header 4", "span[class*='price']");   // class contains "price"
+     * pricePage.elementsInCell(match, "Header 2", "div.badge.active");       // both classes
+     * pricePage.elementsInCell(match, "Header 2", "span[title='Locked']");   // any attribute
      * </pre>
      * The Locator is searched again on every use; it may find several elements (one or more per row), so use
      * {@code first()}, {@code nth(i)} or {@code all()} to act on one.
      *
      * @param match    column header text to the value that column must show
-     * @param header   the column whose cells hold the element, for example "Price"
+     * @param header   the column whose cells hold the element, for example "Header 4"
      * @param selector a CSS selector, for example "span.something"
      * @return the elements (one Locator, one or more elements)
      * @throws AssertionError if no row matches, or no matching row has such an element in that cell
@@ -396,7 +396,7 @@ public class PricePage implements PageComponents {
      * {@value #MARKER_HEADER} cell holds a div whose class contains {@code classPart}:
      * {@code pricePage.checkboxesWithPriceDiv(List.of("TEST1", "TEST2"), "PRICE1", "Select")}.
      * <p>
-     * For each unit it filters the rows whose {@value #UNIT_HEADER} is that unit to those whose Price cell has the
+     * For each unit it filters the rows whose {@value #UNIT_HEADER} is that unit to those whose Header 4 cell has the
      * div, then takes the checkbox in their {@code checkboxHeader} cell. A unit without such a row is skipped.
      * <p>
      * The checkbox column must be in the same part of the row as the Price column: on an AG Grid where one of

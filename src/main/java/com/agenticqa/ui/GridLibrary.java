@@ -22,13 +22,13 @@ import java.util.regex.Pattern;
  * tests never deal with column ids:
  * <pre>
  * GridLibrary grid = pricePage.grid().waitUntilLoaded();
- * grid.cell("Booking", "Booking A");                                  // the Booking cells that show "Booking A"
- * grid.rows(Map.of("Booking", "Booking A", "Status", "Open"));        // every row matching both columns
- * grid.values(Map.of("Booking", "Booking A"), "Status");              // the Status texts of those rows
- * grid.elements(Map.of("Booking", "Booking A"), "checkbox");          // the checkboxes in those rows
- * grid.elements(Map.of("Booking", "Booking A"), "link", "Customer");  // ... in their Customer column
- * grid.cellIn(row, "Price");                                          // the Price cell of a row you have
- * grid.columnValues("Booking");                                       // all Booking values shown
+ * grid.cell("Header 1", "Value A");                                  // the Header 1 cells that show "Value A"
+ * grid.rows(Map.of("Header 1", "Value A", "Header 2", "Value Z"));        // every row matching both columns
+ * grid.values(Map.of("Header 1", "Value A"), "Header 2");              // the Header 2 texts of those rows
+ * grid.elements(Map.of("Header 1", "Value A"), "checkbox");          // the checkboxes in those rows
+ * grid.elements(Map.of("Header 1", "Value A"), "link", "Header 3");  // ... in their Header 3 column
+ * grid.cellIn(row, "Header 4");                                          // the Header 4 cell of a row you have
+ * grid.columnValues("Header 1");                                       // all Header 1 values shown
  * </pre>
  * The selectors are in {@code locators/grid.json}, written for AG Grid's markup (header cells and cells carry a
  * col-id, rows a row-index). A row is found by its row-index, so a checkbox in a pinned column (a separate part of
@@ -39,8 +39,8 @@ import java.util.regex.Pattern;
  * <p>
  * Every lookup searches inside one grid (its {@code root} in grid.json), never the whole page, so a page with two
  * grids cannot mix their rows (both have a row-index 0). {@code pricePage.grid()} is the page's only grid; on a page
- * with several, pick one by a column only it has: {@code pricePage.grid("Booking")}, or, when no column tells them
- * apart, by the element it is in (a locator of the page): {@code pricePage.gridIn("bookingsGrid")}.
+ * with several, pick one by a column only it has: {@code pricePage.grid("Header 1")}, or, when no column tells them
+ * apart, by the element it is in (a locator of the page): {@code pricePage.gridIn("firstGrid")}.
  */
 public final class GridLibrary {
 
@@ -50,7 +50,7 @@ public final class GridLibrary {
     private final PageElements el;
     /** The grid this library works on: every lookup is inside it. */
     private final Locator root;
-    /** "the grid", "the grid with the column 'Booking'" or "the grid in 'bookingsGrid'", for messages. */
+    /** "the grid", "the grid with the column 'Header 1'" or "the grid in 'firstGrid'", for messages. */
     private final String name;
     /** What {@link #waitUntilLoaded()} says when the choice finds several grids. */
     private final String severalGrids;
@@ -68,17 +68,17 @@ public final class GridLibrary {
         this.root = el.get("root");
         this.name = "the grid";
         this.severalGrids = "%d grids on %s: pick one by a column only it has, with the step 'I use the grid with"
-                + " column \"Booking\"' or pricePage.grid(\"Booking\"), or by its container, with the step 'I use the"
-                + " grid in \"bookingsGrid\"' or pricePage.gridIn(\"bookingsGrid\")";
+                + " column \"<header>\"' or page.grid(\"<header>\"), or by its container, with the step 'I use the"
+                + " grid in \"<locator field>\"' or page.gridIn(\"<locator field>\")";
     }
 
     /**
      * The grid in a container, for windows with several grids that no column tells apart (they show the same
-     * columns): {@code new GridLibrary(page, healer, page.locator("#bookings"), "#bookings")}, usually
-     * {@code pricePage.gridIn("bookingsGrid")} with the container in the page's locator file.
+     * columns): {@code new GridLibrary(page, healer, page.locator("#first-grid"), "#first-grid")}, usually
+     * {@code pricePage.gridIn("firstGrid")} with the container in the page's locator file.
      * <p>
      * The container is the element around the grid (a panel, a tab, a {@code div} with an id), or the grid element
-     * itself ({@code "#bookings .ag-root-wrapper"}): either way the grid is the one in it.
+     * itself ({@code "#first-grid .ag-root-wrapper"}): either way the grid is the one in it.
      * {@link #waitUntilLoaded()} fails clearly if the container holds no grid or several.
      *
      * @param page      the window the grids are in
@@ -98,7 +98,7 @@ public final class GridLibrary {
 
     /**
      * The grid of the window that has a column with this header, for windows with several grids:
-     * {@code new GridLibrary(page, healer, "Booking")}, usually {@code pricePage.grid("Booking")}. Pick a column only
+     * {@code new GridLibrary(page, healer, "Header 1")}, usually {@code pricePage.grid("Header 1")}. Pick a column only
      * that grid has; {@link #waitUntilLoaded()} fails clearly if no grid or several grids have it.
      *
      * @param page   the window the grids are in
@@ -111,8 +111,8 @@ public final class GridLibrary {
         this.root = el.get("root").filter(new Locator.FilterOptions().setHas(el.get("headerCell", "HEADER", column)));
         this.name = "the grid with the column '" + column + "'";
         this.severalGrids = "%d grids have a '" + column.replace("%", "%%") + "' column on %s: pick the grid by a"
-                + " column only it has, or by its container, with 'I use the grid in \"bookingsGrid\"' or"
-                + " pricePage.gridIn(\"bookingsGrid\")";
+                + " column only it has, or by its container, with 'I use the grid in \"<locator field>\"' or"
+                + " page.gridIn(\"<locator field>\")";
     }
 
     /**
@@ -144,8 +144,8 @@ public final class GridLibrary {
      * The grid element itself ({@code root} in grid.json, AG Grid's {@code .ag-root-wrapper}), for anything this
      * class has no method for. Searches from it stay inside this grid:
      * <pre>
-     * Locator bookingsGrid = pricePage.grid("Booking").root();
-     * bookingsGrid.locator("button:has-text('Export')").click();   // the Export button of that grid only
+     * Locator firstGrid = pricePage.grid("Header 1").root();
+     * firstGrid.locator("button:has-text('Export')").click();   // the Export button of that grid only
      * </pre>
      * It is the grid the library was created for: the window's only grid, the one chosen with "I use the grid with
      * column ..." or "I use the grid in ...", the one with the column given to {@code grid("...")}, or the one
@@ -158,7 +158,7 @@ public final class GridLibrary {
         return root;
     }
 
-    /** @return "the grid", "the grid with the column 'Booking'" or "the grid in 'bookingsGrid'", for messages */
+    /** @return "the grid", "the grid with the column 'Header 1'" or "the grid in 'firstGrid'", for messages */
     public String name() {
         return name;
     }
@@ -202,7 +202,7 @@ public final class GridLibrary {
     /**
      * The column id of a column, read from its header.
      *
-     * @param header the column header's text, exactly as shown, for example "Booking"
+     * @param header the column header's text, exactly as shown, for example "Header 1"
      * @return the col-id its cells carry
      * @throws AssertionError if no column header shows that text
      */
@@ -217,7 +217,7 @@ public final class GridLibrary {
      * input, textarea or dropdown showing {@code value} (an input's value is not part of the cell's text, so a text
      * match alone misses editable cells). It looks once, without waiting; use {@link #contains} to wait for a value.
      *
-     * @param header the column header's text, for example "Booking"
+     * @param header the column header's text, for example "Header 1"
      * @param value  the cell's text or input value, exactly as shown (spaces around it are ignored)
      * @return the cells (a Locator: call isVisible(), textContent(), click() ...); count() is 0 if none
      */
@@ -249,7 +249,7 @@ public final class GridLibrary {
 
     /**
      * Every row whose columns show all the given values, for example
-     * {@code grid.rows(Map.of("Booking", "Booking A", "Status", "Open"))}: every part of each row (the pinned and
+     * {@code grid.rows(Map.of("Header 1", "Value A", "Header 2", "Value Z"))}: every part of each row (the pinned and
      * the scrolling part share its row-index, so the columns may be in different parts).
      *
      * @param match column header text to the value that column must show, exactly as shown
@@ -297,7 +297,7 @@ public final class GridLibrary {
 
     /**
      * The cell of a column in a row you already have, for example one of {@link #rows(Map)}:
-     * {@code grid.cellIn(row, "Price")}. Every part of the row is searched (AG Grid's pinned and scrolling parts),
+     * {@code grid.cellIn(row, "Header 4")}. Every part of the row is searched (AG Grid's pinned and scrolling parts),
      * so the column may be in either.
      *
      * @param row          the row (or rows: then their cells of that column, one per row)
@@ -324,7 +324,7 @@ public final class GridLibrary {
 
     /**
      * Every element of a type in every row whose columns show all the given values, wherever it is in the row
-     * (also in a pinned column): {@code grid.elements(Map.of("Booking", "Booking A"), "checkbox")}.
+     * (also in a pinned column): {@code grid.elements(Map.of("Header 1", "Value A"), "checkbox")}.
      * <p>
      * {@code elementType} is one of the element types in locators/grid.json: checkbox, radio, button, link, input
      * (a text input or textarea), dropdown or image. Anything else is used as a CSS selector inside the rows, so a
@@ -341,7 +341,7 @@ public final class GridLibrary {
 
     /**
      * Every element of a type in a given column of every row whose columns show all the given values:
-     * {@code grid.elements(Map.of("Booking", "Booking A"), "link", "Customer")}.
+     * {@code grid.elements(Map.of("Header 1", "Value A"), "link", "Header 3")}.
      *
      * @param match        column header text to the value that column must show, as for {@link #rows(Map)}
      * @param elementType  the element type or a CSS selector, as for {@link #elements(Map, String)}
@@ -508,7 +508,7 @@ public final class GridLibrary {
     private static final Set<String> ELEMENT_TYPES =
             Set.of("checkbox", "radio", "button", "link", "input", "dropdown", "image");
 
-    /** "'Booking' is 'Booking A' and 'Status' is 'Open'", for messages. */
+    /** "'Header 1' is 'Value A' and 'Header 2' is 'Value Z'", for messages. */
     private static String describe(Map<String, String> match) {
         StringJoiner text = new StringJoiner(" and ");
         match.forEach((header, value) -> text.add("'" + header + "' is '" + value + "'"));

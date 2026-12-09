@@ -245,7 +245,7 @@ public class TestSession {
      * like a column.
      *
      * @param window        the window
-     * @param containerName the locator name of the element the grid is in, for example "bookingsGrid"; null = the
+     * @param containerName the locator name of the element the grid is in, for example "firstGrid"; null = the
      *                      window's only grid again
      */
     public synchronized void useGridIn(Page window, String containerName) {

@@ -24,11 +24,11 @@ import static org.testng.Assert.assertTrue;
  * page, or the window the last switch opened. Columns are named by their header text, values exactly as shown.
  * <pre>
  * Then the grid is loaded
- * Then the grid column "Booking" contains "Booking A"
- * Then the grid column "Booking" does not contain "Booking X"
- * Then the grid column "Booking" shows
- *   | Booking A |
- *   | Booking C |
+ * Then the grid column "Header 1" contains "Value A"
+ * Then the grid column "Header 1" does not contain "Value X"
+ * Then the grid column "Header 1" shows
+ *   | Value A |
+ *   | Value C |
  * </pre>
  * A row is found by one or more columns: end the step with "matching" and give the columns and values as a
  * two-column table (header | value). Every row that shows all of them is used: check, uncheck and the checks
@@ -44,7 +44,7 @@ import static org.testng.Assert.assertTrue;
  * Then the grid rows matching are not checked
  * When I click "Email" in the grid rows matching
  * When I click the "button" in the grid rows matching
- * When I click the "link" in column "Customer" of the grid rows matching
+ * When I click the "link" in column "Header 3" of the grid rows matching
  * </pre>
  * The element type is checkbox, radio, button, link, input, dropdown or image, or a CSS selector such as
  * {@code "[data-testid='edit']"} ({@link GridLibrary#elements(java.util.Map, String)}).
@@ -52,40 +52,40 @@ import static org.testng.Assert.assertTrue;
  * On a window with several grids, pick one first by a column only it has; every later grid step on that window,
  * these and the Price grid steps, then works on it:
  * <pre>
- * When I use the grid with column "Booking"
+ * When I use the grid with column "Header 1"
  * When I check the grid rows matching
- *   | Booking | Booking A |
- * When I use the grid with column "Customer"
+ *   | Header 1 | Value A |
+ * When I use the grid with column "Header 3"
  * When I use the only grid
  * </pre>
  * Grids that show the same columns are picked by the element they are in, a locator method of the page object:
  * <pre>
- * When I use the grid in "bookingsGrid"
+ * When I use the grid in "firstGrid"
  * </pre>
  * Columns ({@link GridActions}): shown, resized, their filter button:
  * <pre>
  * Then the grid columns are shown
- *   | Booking |
- *   | Price   |
- * When I resize the grid column "Price" by 20 pixels
- * When I resize the grid column "Price" by 200 pixels, up to 250 pixels wide
- * Then the grid column "Price" cannot be wider than 250 pixels
- * Then the grid column "Price" cannot be narrower than 50 pixels
- * When I click the filter button of grid column "Status"
+ *   | Header 1 |
+ *   | Header 4 |
+ * When I resize the grid column "Header 4" by 20 pixels
+ * When I resize the grid column "Header 4" by 200 pixels, up to 250 pixels wide
+ * Then the grid column "Header 4" cannot be wider than 250 pixels
+ * Then the grid column "Header 4" cannot be narrower than 50 pixels
+ * When I click the filter button of grid column "Header 2"
  * </pre>
  * Filtering: each column filtered by the value under it, through the filter value named it, and checked:
  * <pre>
  * Then verify grid header filter feature
- *   | Status | Booking   |
- *   | Open   | Booking A |
+ *   | Header 2 | Header 1 |
+ *   | Value Z  | Value A  |
  * </pre>
  * Sorting, by clicking headers: each column sorted ascending, checked, then descending, checked. Kinds are worked
  * out from the values, or given in a second row (number, date, time, text, natural for codes like Item 10, auto;
  * "date MDY" for month-first dates). A date or a time is found whatever is around it (27/05/2011 x1:06, K5:22):
  * <pre>
  * Then verify the grid headers sorting functionality
- *   | Price  | Created | Status | Booking |
- *   | number | date    | text   | natural |
+ *   | Header 4 | Header 5 | Header 2 | Header 1 |
+ *   | number   | date     | text     | natural  |
  * </pre>
  */
 public class GridSteps {
@@ -108,7 +108,7 @@ public class GridSteps {
 
     /**
      * Picks the grid of the current window that has a column with this header, for windows with several grids:
-     * {@code When I use the grid with column "Booking"}. Every later grid step on this window (GridSteps and
+     * {@code When I use the grid with column "Header 1"}. Every later grid step on this window (GridSteps and
      * PriceSteps, and the page methods they call) works on that grid, until another grid is picked; other windows
      * keep their own choice. Waits until that grid has loaded, so a wrong or shared column fails here.
      *
@@ -122,8 +122,8 @@ public class GridSteps {
 
     /**
      * Picks the grid of the current window that is in an element of its page, for windows whose grids no column
-     * tells apart (they show the same columns): {@code When I use the grid in "bookingsGrid"}. The name is a
-     * locator method of the current page object, for example {@code public Locator bookingsGrid()}. Every later grid
+     * tells apart (they show the same columns): {@code When I use the grid in "firstGrid"}. The name is a
+     * locator method of the current page object, for example {@code public final Locator firstGrid}. Every later grid
      * step on this window works on that grid, as after "I use the grid with column ...". Waits until that grid has
      * loaded, so an unknown name, an empty container or one with several grids fails here.
      *
@@ -153,7 +153,7 @@ public class GridSteps {
     }
 
     /**
-     * Checks that a column shows a value (waits for it): {@code Then the grid column "Booking" contains "Booking A"}.
+     * Checks that a column shows a value (waits for it): {@code Then the grid column "Header 1" contains "Value A"}.
      *
      * @param header the column header's text
      * @param value  the value, exactly as shown
@@ -165,7 +165,7 @@ public class GridSteps {
 
     /**
      * Checks that a column does not show a value, once the grid has loaded:
-     * {@code Then the grid column "Booking" does not contain "Booking X"}.
+     * {@code Then the grid column "Header 1" does not contain "Value X"}.
      *
      * @param header the column header's text
      * @param value  the value, exactly as shown
@@ -180,9 +180,9 @@ public class GridSteps {
     /**
      * Checks that a column shows each value of a one-column table, in any order:
      * <pre>
-     * Then the grid column "Booking" shows
-     *   | Booking A |
-     *   | Booking C |
+     * Then the grid column "Header 1" shows
+     *   | Value A |
+     *   | Value C |
      * </pre>
      *
      * @param header the column header's text
@@ -307,7 +307,7 @@ public class GridSteps {
 
     /**
      * Clicks an element of a type in a given column of the row that shows all the table's values:
-     * {@code When I click the "link" in column "Customer" of the grid rows matching} + table.
+     * {@code When I click the "link" in column "Header 3" of the grid rows matching} + table.
      *
      * @param elementType  checkbox, radio, button, link, input, dropdown, image, or a CSS selector
      * @param targetHeader the column that holds the element, by its header text
@@ -333,7 +333,7 @@ public class GridSteps {
 
     /**
      * Resizes a column by that many pixels (negative narrows) and checks the new width:
-     * {@code When I resize the grid column "Price" by 20 pixels}.
+     * {@code When I resize the grid column "Header 4" by 20 pixels}.
      *
      * @param header the column
      * @param by     px to add
@@ -378,7 +378,7 @@ public class GridSteps {
     }
 
     /**
-     * Clicks a column's filter button: {@code When I click the filter button of grid column "Status"}.
+     * Clicks a column's filter button: {@code When I click the filter button of grid column "Header 2"}.
      *
      * @param header the column
      */

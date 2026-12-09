@@ -83,8 +83,8 @@ public class WindowSteps {
      * with one row per field and its values across:
      * <pre>
      * When I apply the search on the Price window
-     *   | bookings | Booking A | Booking C |
-     *   | days     | Monday    | Friday    |
+     *   | bookings | Value A | Value C |
+     *   | days     | Monday  | Friday  |
      * </pre>
      * Cucumber turns the first column into the key and the rest of the row into a list. Empty cells (rows of
      * different length) are skipped, and a missing row means nothing is selected for it.

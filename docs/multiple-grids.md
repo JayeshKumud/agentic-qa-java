@@ -79,7 +79,7 @@ Pick a column that **only that grid** has, and write its header exactly as shown
 |---|---|---|
 | `2 grids have a 'Header 3' column on <url>: pick the grid by a column only it has, or by its container ...` | both grids have that column | pick a column only one of them has, or [pick by container](#grids-with-the-same-columns-pick-by-container) |
 | `Expected the grid with the column 'Header 5' to be shown within 15000 ms, on <url>` | no grid has that column (yet) | check the header text; open the tab or panel that shows the grid first |
-| `2 grids on <url>: pick one by a column only it has, with the step 'I use the grid with column ...' ...` | a grid step ran on a window with two grids, and none was picked | add `I use the grid with column "..."` or `I use the grid in "..."` before it |
+| `2 grids on <url>: pick one by a column only it has, with the step 'I use the grid with column "<header>"' or page.grid("<header>"), or by its container ...` | a grid step ran on a window with two grids, and none was picked | add `I use the grid with column "..."` or `I use the grid in "..."` before it |
 
 ## In Java
 

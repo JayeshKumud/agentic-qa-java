@@ -29,10 +29,10 @@ import java.util.stream.Collectors;
  * with the selectors of {@code locators/grid.json}.
  * <pre>
  * GridActions actions = pages.price().grid().waitUntilLoaded().actions();
- * actions.verifyColumnsVisible(List.of("Booking", "Price"));
- * actions.resizeColumn("Price", 20, null, null);
- * actions.verifyFilters(Map.of("Status", "Open"));
- * actions.verifySorting(Map.of("Price", Kind.NUMBER, "Booking", null), DateOrder.DMY);   // null: worked out
+ * actions.verifyColumnsVisible(List.of("Header 1", "Header 4"));
+ * actions.resizeColumn("Header 4", 20, null, null);
+ * actions.verifyFilters(Map.of("Header 2", "Value Z"));
+ * actions.verifySorting(Map.of("Header 4", Kind.NUMBER, "Header 1", null), DateOrder.DMY);   // null: worked out
  * </pre>
  * Every failure is an AssertionError that names the column and what the grid shows.
  */
@@ -115,8 +115,8 @@ public final class GridActions {
      * Drags a column's resize handle by {@code by} px and checks the new width: {@code before + by}, kept within the
      * column's limits if given (a drag past maxWidth must stop at maxWidth).
      * <pre>
-     * actions.resizeColumn("Price", 40, null, null);    // 100 -> 140
-     * actions.resizeColumn("Price", 200, null, 250.0);  // 100 -> 250, not 300
+     * actions.resizeColumn("Header 4", 40, null, null);    // 100 -> 140
+     * actions.resizeColumn("Header 4", 200, null, 250.0);  // 100 -> 250, not 300
      * </pre>
      *
      * @param header   the column
