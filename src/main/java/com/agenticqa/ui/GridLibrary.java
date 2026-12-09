@@ -158,9 +158,45 @@ public final class GridLibrary {
         return root;
     }
 
-    /** "the grid", "the grid with the column 'Booking'" or "the grid in 'bookingsGrid'", for messages. */
-    private String name() {
+    /** @return "the grid", "the grid with the column 'Booking'" or "the grid in 'bookingsGrid'", for messages */
+    public String name() {
         return name;
+    }
+
+    /** @return the window the grid is in */
+    public Page page() {
+        return page;
+    }
+
+    /**
+     * What a test does to this grid, and checks on it: columns shown, resized, sorted and filtered
+     * ({@link GridActions}): {@code pricePage.grid().waitUntilLoaded().actions().verifySorting(...)}.
+     *
+     * @return the actions on this grid
+     */
+    public GridActions actions() {
+        return new GridActions(this);
+    }
+
+    /**
+     * A column's header cell, by its text ({@code headerCell} in grid.json), inside this grid.
+     *
+     * @param header the header text, exactly as shown
+     * @return the header cell (not waited for)
+     */
+    public Locator headerCell(String header) {
+        return root.locator(selector("headerCell").replace("HEADER", header));
+    }
+
+    /**
+     * An optional selector of grid.json, such as headerResize or filterPopup, that not every kind of grid has.
+     *
+     * @param name the entry's name
+     * @return its selector, or null if grid.json has no such entry
+     */
+    public static String partSelector(String name) {
+        LocatorRepository.Definition definition = LocatorRepository.page(LOCATORS).get(name);
+        return definition == null ? null : definition.selector();
     }
 
     /**
@@ -171,7 +207,7 @@ public final class GridLibrary {
      * @throws AssertionError if no column header shows that text
      */
     public String columnId(String header) {
-        Locator headerCell = root.locator(selector("headerCell").replace("HEADER", header));
+        Locator headerCell = headerCell(header);
         CommonActions.assertVisible(headerCell, "the column '" + header + "' of " + name());
         return headerCell.getAttribute("col-id");
     }
@@ -318,14 +354,17 @@ public final class GridLibrary {
     }
 
     /**
-     * The values a column shows, top to bottom (only the rows the grid has rendered).
+     * The values a column shows, top to bottom (only the rows the grid has rendered), in row-index order: AG Grid
+     * sorts by moving rows on screen, not in the page, so the page order is not what is shown.
      *
      * @param header the column header's text
      * @return what each cell shows, trimmed: its text, or the value of the text input, textarea or dropdown it
      *         holds
      */
+    @SuppressWarnings("unchecked")
     public List<String> columnValues(String header) {
-        return shownValues(root.locator(columnCells(header)));
+        return ((List<String>) root.locator(columnCells(header)).evaluateAll(CELL_VALUES_IN_ROW_ORDER))
+                .stream().map(String::trim).toList();
     }
 
     /** A number as grids show it: optional sign, digits (thousands may be grouped with commas), optional decimals. */
@@ -381,6 +420,17 @@ public final class GridLibrary {
                 const fs = fields(c);
                 return fs.length ? fs.map(shown).join(' ') : text(c);
               });
+            }""";
+
+    /**
+     * As {@link #CELL_VALUES}, ordered by the row-index of each cell's row when every row has one.
+     */
+    private static final String CELL_VALUES_IN_ROW_ORDER = "cells => {" + FIELDS + """
+              const value = c => { const fs = fields(c); return fs.length ? fs.map(shown).join(' ') : text(c); };
+              const scanned = cells.map(c => ({ index: Number(c.closest('[row-index]')?.getAttribute('row-index')),
+                                                 value: value(c) }));
+              if (scanned.every(s => !Number.isNaN(s.index))) scanned.sort((a, b) => a.index - b.index);
+              return scanned.map(s => s.value);
             }""";
 
     /** What each cell of a locator shows, trimmed, in page order: its fields' values, or its text. */

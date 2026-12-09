@@ -75,23 +75,22 @@ public final class PageComponentsFactory {
 
     /**
      * Fails clearly when a new page object cannot be used, instead of a NullPointerException later: its
-     * {@link PageComponents#elements()} must return the PageElements built in its constructor, on a window.
+     * {@link PageComponents#window()} and {@link PageComponents#healer()} must return what its constructor got.
      *
      * @param page the page object just created
      * @param <T>  the page type
      * @return the page object
-     * @throws IllegalStateException if elements() or elements().page() is null
+     * @throws IllegalStateException if window() or healer() is null
      */
     static <T extends PageComponents> T checked(T page) {
         String name = page.getClass().getSimpleName();
-        PageElements elements = page.elements();
-        if (elements == null) {
-            throw new IllegalStateException(name + ".elements() returned null: build a PageElements in the constructor "
-                    + "(this.el = new PageElements(page, healer, LOCATORS)) and return it from elements()");
+        if (page.window() == null) {
+            throw new IllegalStateException(name + ".window() returned null: keep the constructor's Page "
+                    + "(this.plainPage = HealingPage.plain(page)) and return it from window()");
         }
-        if (elements.page() == null) {
-            throw new IllegalStateException(name + ".elements() has no window: pass the constructor's Page to "
-                    + "new PageElements(page, healer, LOCATORS)");
+        if (page.healer() == null) {
+            throw new IllegalStateException(name + ".healer() returned null: keep the constructor's Healer and "
+                    + "return it from healer()");
         }
         return page;
     }

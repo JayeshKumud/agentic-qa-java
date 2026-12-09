@@ -106,7 +106,7 @@ jobs:
             target/reports/
             target/allure-results/
             target/healing/
-            healing/fingerprints.json
+            healing/
           if-no-files-found: ignore
 
       - name: Upload traces of failed scenarios

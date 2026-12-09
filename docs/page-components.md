@@ -141,19 +141,30 @@ constructor can be used at once, in the same style as `HomePage`:
 ```java
 public class OrdersPage implements PageComponents {
 
-    public static final String LOCATORS = "orderspage";   // locators/orderspage.json
+    public static final String PAGE_TITLE = "Orders";
 
-    private final Page page;
-    private final PageElements el;
+    private final Page page;        // its locators heal
+    private final Page plainPage;   // its locators never heal
+    private final Healer healer;
 
     public OrdersPage(Page page, Healer healer) {
-        this.page = page;
-        this.el = new PageElements(page, healer, LOCATORS);
+        this.page = HealingPage.of(page, healer, "OrdersPage");
+        this.plainPage = HealingPage.plain(page);
+        this.healer = healer;
     }
 
+    public Locator searchInput() { return page.getByPlaceholder("Search by name"); }
+    public Locator noOrders()    { return plainPage.getByText("No orders found"); }   // may rightly be missing
+
+    @Override public Page window()   { return plainPage; }
+    @Override public Healer healer() { return healer; }
+
     @Override
-    public String getTitle() {
-        return page.title();
+    public OrdersPage verifyDisplayed() {
+        CommonActions.assertTitle(page, PAGE_TITLE);                        // 1. the right page
+        CommonActions.assertVisible(searchInput(), "the orders search box"); // 2. its own element is there
+        shared().waitUntilReady();                                           // 3. it has finished loading
+        return this;
     }
 }
 
@@ -166,4 +177,40 @@ public OrdersPage orders() {
 Until the named method is added, `pages.get(OrdersPage.class)` works too.
 
 If the constructor is missing, `PageComponentsFactory` fails with
-`OrdersPage needs a public constructor (Page page, Healer healer)`.
+`OrdersPage needs a public constructor (Page page, Healer healer)`. How to write the locators:
+[locators.md](locators.md).
+
+## Waiting until a page is ready
+
+The applications are single-page apps: their HTML has the `<title>` and an empty element, and their scripts draw the
+screen a moment later, often behind a spinner while they fetch data. A navigation that waits for DOMContentLoaded
+and a title check both pass before that, so a screenshot taken then is blank. Every page's `verifyDisplayed()`
+therefore checks, in this order:
+
+| | Check | Rules out |
+|---|---|---|
+| 1 | `CommonActions.assertTitle(page, PAGE_TITLE)` | the wrong page, or the old page still showing (when the title changes) |
+| 2 | one element only this page has, `CommonActions.assertVisible(...)` | the old screen still showing when the title stays the same |
+| 3 | [`shared().waitUntilReady()`](../src/main/java/com/agenticqa/ui/SharedElements.java): the scripts have loaded (`load`), something is drawn, no loading indicator is visible | a screen that is drawn but still loading (a spinner, a progress bar, a form fetching its data) |
+
+Step 3 comes last on purpose: right after a click, before the app has started to load the next screen, no spinner is
+visible either, so only step 2 proves the new screen is there. Each wait of step 3 lasts up to `gui.openTimeoutMs`,
+and passes at once on a page that is ready. The default `verifyDisplayed()` of `PageComponents` does step 3 only.
+
+It works whichever way the next page opens:
+
+| The app | Checked by |
+|---|---|
+| opens a new window, reuses an open one, or replaces the page in the same window | `WindowNavigator.switchToWindow()`, which checks the title and calls the window's `verifyDisplayed()` |
+| changes the screen without a new page (a route of the app) | the next page object's `verifyDisplayed()`: `return new NextPage(window(), healer()).verifyDisplayed();` |
+| is opened by URL | `open()`, which calls `verifyDisplayed()` (`CustomersPage`), or waits for its own element and then `waitUntilReady()` (`KlmPage`, `GsnPage`) |
+
+**The loading indicators** are `SharedElements.LOADING_INDICATORS`: one selector that lists the usual ones
+(`[aria-busy='true']`, Angular Material's spinner and progress bar, `.spinner`, `.loading`, `.loader`, Kendo's and
+ngx-spinner's masks, BlockUI). Only visible ones count. If the application uses a loader of its own, add its selector
+to the list (comma-separated). If a page always fails with "a loading indicator is still visible" although it is
+loaded, something on it permanently matches one of the entries (a `.loading` class that means something else):
+remove that entry. A grid's "Loading..." overlay is not in the list: `GridLibrary.waitUntilLoaded()` waits for that.
+
+`waitForLoadState(NETWORKIDLE)` is not used: Playwright discourages it for tests, it never settles on apps that poll
+the server, it adds at least 500 ms to every page, and an app can still draw its screen after the network is quiet.

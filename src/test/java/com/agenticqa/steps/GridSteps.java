@@ -1,12 +1,17 @@
 package com.agenticqa.steps;
 
 import com.agenticqa.core.TestSession;
+import com.agenticqa.ui.GridActions;
 import com.agenticqa.ui.GridLibrary;
+import com.agenticqa.ui.SortOrder;
+import com.agenticqa.ui.SortOrder.DateOrder;
+import com.agenticqa.ui.SortOrder.Kind;
 import com.agenticqa.ui.WindowNavigator;
 import com.microsoft.playwright.Locator;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -53,9 +58,34 @@ import static org.testng.Assert.assertTrue;
  * When I use the grid with column "Customer"
  * When I use the only grid
  * </pre>
- * Grids that show the same columns are picked by the element they are in, a locator of the page's locator file:
+ * Grids that show the same columns are picked by the element they are in, a locator method of the page object:
  * <pre>
  * When I use the grid in "bookingsGrid"
+ * </pre>
+ * Columns ({@link GridActions}): shown, resized, their filter button:
+ * <pre>
+ * Then the grid columns are shown
+ *   | Booking |
+ *   | Price   |
+ * When I resize the grid column "Price" by 20 pixels
+ * When I resize the grid column "Price" by 200 pixels, up to 250 pixels wide
+ * Then the grid column "Price" cannot be wider than 250 pixels
+ * Then the grid column "Price" cannot be narrower than 50 pixels
+ * When I click the filter button of grid column "Status"
+ * </pre>
+ * Filtering: each column filtered by the value under it, through the filter value named it, and checked:
+ * <pre>
+ * Then verify grid header filter feature
+ *   | Status | Booking   |
+ *   | Open   | Booking A |
+ * </pre>
+ * Sorting, by clicking headers: each column sorted ascending, checked, then descending, checked. Kinds are worked
+ * out from the values, or given in a second row (number, date, time, text, natural for codes like Item 10, auto;
+ * "date MDY" for month-first dates). A date or a time is found whatever is around it (27/05/2011 x1:06, K5:22):
+ * <pre>
+ * Then verify the grid headers sorting functionality
+ *   | Price  | Created | Status | Booking |
+ *   | number | date    | text   | natural |
  * </pre>
  */
 public class GridSteps {
@@ -93,7 +123,7 @@ public class GridSteps {
     /**
      * Picks the grid of the current window that is in an element of its page, for windows whose grids no column
      * tells apart (they show the same columns): {@code When I use the grid in "bookingsGrid"}. The name is a
-     * locator in the current page's locator file, for example {@code "bookingsGrid": "#bookings"}. Every later grid
+     * locator method of the current page object, for example {@code public Locator bookingsGrid()}. Every later grid
      * step on this window works on that grid, as after "I use the grid with column ...". Waits until that grid has
      * loaded, so an unknown name, an empty container or one with several grids fails here.
      *
@@ -286,5 +316,126 @@ public class GridSteps {
     @When("I click the {string} in column {string} of the grid rows matching")
     public void clickElementInColumnOfMatchingRow(String elementType, String targetHeader, Map<String, String> match) {
         grid().elements(match, elementType, targetHeader).first().click();
+    }
+
+    // ------------------------------------------------------------------------------------- columns (GridActions)
+
+    /**
+     * Checks that every column of the table is shown; fails once, naming all missing ones:
+     * {@code Then the grid columns are shown} with one header per row.
+     *
+     * @param headers the header texts
+     */
+    @Then("the grid columns are shown")
+    public void columnsShown(List<String> headers) {
+        actions().verifyColumnsVisible(headers);
+    }
+
+    /**
+     * Resizes a column by that many pixels (negative narrows) and checks the new width:
+     * {@code When I resize the grid column "Price" by 20 pixels}.
+     *
+     * @param header the column
+     * @param by     px to add
+     */
+    @When("I resize the grid column {string} by {int} pixels")
+    public void resizeColumn(String header, int by) {
+        actions().resizeColumn(header, by, null, null);
+    }
+
+    /**
+     * The same for a column with a maxWidth: the width must be before + by, but never more than the maximum.
+     *
+     * @param header   the column
+     * @param by       px to add
+     * @param maxWidth the column's maxWidth
+     */
+    @When("I resize the grid column {string} by {int} pixels, up to {int} pixels wide")
+    public void resizeColumnUpTo(String header, int by, int maxWidth) {
+        actions().resizeColumn(header, by, null, (double) maxWidth);
+    }
+
+    /**
+     * Drags the column past its maximum and checks it stops there.
+     *
+     * @param header   the column
+     * @param maxWidth its maxWidth
+     */
+    @Then("the grid column {string} cannot be wider than {int} pixels")
+    public void cannotBeWider(String header, int maxWidth) {
+        actions().verifyMaxWidth(header, maxWidth);
+    }
+
+    /**
+     * Drags the column past its minimum and checks it stops there.
+     *
+     * @param header   the column
+     * @param minWidth its minWidth
+     */
+    @Then("the grid column {string} cannot be narrower than {int} pixels")
+    public void cannotBeNarrower(String header, int minWidth) {
+        actions().verifyMinWidth(header, minWidth);
+    }
+
+    /**
+     * Clicks a column's filter button: {@code When I click the filter button of grid column "Status"}.
+     *
+     * @param header the column
+     */
+    @When("I click the filter button of grid column {string}")
+    public void clickFilterButton(String header) {
+        actions().filterButton(header).click();
+    }
+
+    /**
+     * Checks each column's header filter in turn: the headers are the first row, the value to filter each by is
+     * under it. Opens the filter, ticks the value, checks the column then shows only that value, and clears the
+     * filter. Checks all, then fails once, naming every failure.
+     *
+     * @param table the headers, then the values
+     */
+    @Then("verify grid header filter feature")
+    public void verifyFilters(List<List<String>> table) {
+        List<String> headers = table.get(0);
+        List<String> values = table.size() > 1 ? table.get(1) : List.of();
+        Map<String, String> columns = new LinkedHashMap<>();
+        List<String> missing = new java.util.ArrayList<>();
+        for (int i = 0; i < headers.size(); i++) {
+            String value = i < values.size() && values.get(i) != null ? values.get(i).trim() : "";
+            if (value.isEmpty()) missing.add(headers.get(i));
+            columns.put(headers.get(i), value);
+        }
+        if (!missing.isEmpty()) {
+            throw new IllegalArgumentException("Give a value to filter by under each header, in a second row; none under: "
+                    + String.join(", ", missing));
+        }
+        actions().verifyFilters(columns);
+    }
+
+    /**
+     * Checks the sorting of each column of the table both ways: sorts it ascending and checks its values, then
+     * descending and checks them again; checks all, then fails once, naming every failure. A second row gives each
+     * column's kind (number, date, time, text, natural, auto; "date MDY" for month-first dates); without it each
+     * kind is worked out from the values.
+     *
+     * @param table the headers, then optionally their kinds
+     */
+    @Then("verify the grid headers sorting functionality")
+    public void verifySorting(List<List<String>> table) {
+        List<String> headers = table.get(0);
+        List<String> kinds = table.size() > 1 ? table.get(1) : List.of();
+        Map<String, Kind> columns = new LinkedHashMap<>();
+        DateOrder order = null;
+        for (int i = 0; i < headers.size(); i++) {
+            String[] parts = (i < kinds.size() && kinds.get(i) != null ? kinds.get(i).trim() : "").split("\\s+");
+            columns.put(headers.get(i), SortOrder.kind(parts[0]));
+            if (parts.length > 1) order = parts[1].equalsIgnoreCase("MDY") ? DateOrder.MDY : DateOrder.DMY;
+        }
+        actions().verifySorting(columns, order);
+    }
+
+    /** The current window's grid, loaded, and what a test does to it. */
+    private GridActions actions() {
+        return grid().waitUntilLoaded().actions();
     }
 }

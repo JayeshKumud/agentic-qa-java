@@ -181,7 +181,7 @@ also written to `target/logs/run.log`.
 - The rerun file is kept: with `-Dcucumber.features=@target/reports/failed-scenarios.txt`, that file survives
   the cleanup, because Cucumber reads it afterwards.
 - Only folders inside the project are accepted; an absolute path or `..` fails the run.
-- `healing/fingerprints.json` (the healing baseline, in git) is outside `target` and is never touched.
+- `healing/fingerprints.<env>.json` (the healing baselines, in git) is outside `target` and is never touched.
 
 ## Parallel threads
 

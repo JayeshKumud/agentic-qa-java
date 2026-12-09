@@ -1,5 +1,5 @@
 {
-  "_comment": "Locators of the data grid every page has (GridLibrary), written for AG Grid's standard markup: column headers .ag-header-cell with col-id, rows .ag-row with row-index, cells .ag-cell with col-id. Adjust the selectors here if the grid differs; GridLibrary builds its row and cell lookups from them. Healing is off: grid content changes with the data.",
+  "_comment": "Locators of the data grid every page has (GridLibrary), written for AG Grid's standard markup: column headers .ag-header-cell with col-id, rows .ag-row with row-index, cells .ag-cell with col-id. Adjust the selectors here if the grid differs; GridLibrary builds its row and cell lookups from them; headerResize, headerFilterButton and headerLabel are searched inside a header cell, filterPopup holds an open filter's checkboxes and filterSearch is its search box (GridActions). Remove those five if the grid has no such parts: GridActions then says so. Healing is off: grid content changes with the data.",
   "root": {
     "selector": ".ag-root-wrapper",
     "description": "the grid",
@@ -13,6 +13,31 @@
   "headerCell": {
     "selector": ".ag-header-cell:has(.ag-header-cell-text:text-is('HEADER'))",
     "description": "the column header showing HEADER; its col-id names the column's cells",
+    "heal": false
+  },
+  "headerResize": {
+    "selector": ".ag-header-cell-resize",
+    "description": "a column's resize handle, searched inside its header cell (GridActions.resizeColumn)",
+    "heal": false
+  },
+  "headerFilterButton": {
+    "selector": ".ag-header-cell-filter-button",
+    "description": "a column's filter button, searched inside its header cell (GridActions.filterButton)",
+    "heal": false
+  },
+  "headerLabel": {
+    "selector": ".ag-header-cell-label",
+    "description": "a column's label, searched inside its header cell: a click on it sorts the column (GridActions.sortColumn)",
+    "heal": false
+  },
+  "filterPopup": {
+    "selector": ".ag-filter",
+    "description": "an open column filter, holding its checkboxes (GridActions.verifyFilter)",
+    "heal": false
+  },
+  "filterSearch": {
+    "selector": ".ag-mini-filter input",
+    "description": "the search box of an open column filter (GridActions.verifyFilter)",
     "heal": false
   },
   "loadingOverlay": {

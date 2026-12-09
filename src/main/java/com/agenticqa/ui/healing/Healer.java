@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.PlaywrightException;
+import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.WaitForSelectorState;
 
 import java.io.IOException;
@@ -24,7 +25,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Resolves {@link SmartLocator}s for one scenario.
+ * Resolves the elements of one scenario: page objects' locators ({@link HealingPage}) and locator file entries
+ * ({@link SmartLocator}).
  * <ol>
  *   <li>If the page object's selector matches one element, its fingerprint is saved as the new baseline and the
  *       normal locator is returned.</li>
@@ -76,7 +78,16 @@ public class Healer {
 
     /** Creates the healer of one scenario, with the healing settings of the active environment. */
     public Healer() {
-        this.store = FingerprintStore.at(Settings.getFingerprintsFile());
+        this(FingerprintStore.at(Settings.getFingerprintsFile()));
+    }
+
+    /**
+     * Creates a healer with its own baseline, for unit tests.
+     *
+     * @param store the fingerprints to heal from and to update
+     */
+    public Healer(FingerprintStore store) {
+        this.store = store;
     }
 
     /**
@@ -112,14 +123,29 @@ public class Healer {
     }
 
     /**
-     * Finds the element of a smart locator, healing it when needed.
+     * Finds the element of a smart locator (a locator file entry), healing it when needed.
      *
      * @param page    the page to search
      * @param element the element definition
      * @return a locator for the element (the original one if healing is off or not possible)
      */
-    public synchronized Locator resolve(Page page, SmartLocator element) {
-        Locator original = page.locator(element.selector());
+    public Locator resolve(Page page, SmartLocator element) {
+        String file = "locators/" + element.key().split("\\.")[0] + ".json";
+        return resolve(page, new ElementDefinition(element.key(), element.description(), element.selector(), file,
+                null), true);
+    }
+
+    /**
+     * Finds an element, healing it when needed and allowed.
+     *
+     * @param page    the page to search (plain)
+     * @param element the element: a locator file entry, or a page object's locator
+     * @param mayHeal false for calls that may rightly find nothing (count, isVisible, waitFor hidden): those use
+     *                the locator as it is, or the selector it was healed to earlier in the scenario
+     * @return a locator for the element (the original one if healing is off or not possible)
+     */
+    public synchronized Locator resolve(Page page, ElementDefinition element, boolean mayHeal) {
+        Locator original = element.locator() != null ? element.locator() : page.locator(element.selector());
         if (!Settings.isHealingEnabled()) {
             record(page, element, element.selector(), "healing is off (healing.enabled=false)");
             return original;
@@ -129,6 +155,12 @@ public class Healer {
         if (healed != null) {
             record(page, element, healed, "healed earlier in this scenario from '" + element.selector() + "'");
             return page.locator(healed);
+        }
+
+        if (!mayHeal) {
+            record(page, element, element.selector(),
+                    "checked as it is: a count, isVisible or a wait for hidden never starts a heal");
+            return original;
         }
 
         if (appears(original)) {
@@ -141,12 +173,12 @@ public class Healer {
         return heal(page, element, original);
     }
 
-    private void record(Page page, SmartLocator element, String selector, String outcome) {
+    private void record(Page page, ElementDefinition element, String selector, String outcome) {
         record(page, element.key(), element.description(), selector, outcome);
     }
 
     /** Logs why healing failed, records the lookup and returns the original locator. */
-    private Locator cannotHeal(Page page, SmartLocator element, Locator original, String reason) {
+    private Locator cannotHeal(Page page, ElementDefinition element, Locator original, String reason) {
         log("cannot heal %s: %s", element.description(), reason);
         record(page, element, element.selector(), "found nothing within " + Settings.getProbeTimeoutMs()
                 + " ms; cannot heal: " + reason);
@@ -192,7 +224,7 @@ public class Healer {
      * @param original the locator that found nothing
      * @return a locator for the replacement, or the original one if no safe replacement exists
      */
-    private Locator heal(Page page, SmartLocator element, Locator original) {
+    private Locator heal(Page page, ElementDefinition element, Locator original) {
         Fingerprint expected = store.get(element.key());
         if (expected == null) {
             return cannotHeal(page, element, original, "'" + element.selector()
@@ -233,15 +265,108 @@ public class Healer {
                     best.selector(), best.score(), ranked.get(1).selector(), runnerUp));
         }
 
-        HealEvent event = new HealEvent(element.key(), element.description(), element.selector(), best.selector(),
-                round(best.score()), round(runnerUp), page.url(), OffsetDateTime.now().toString());
+        // a page object's locator is fixed with Playwright code
+        String suggestion = element.locator() != null ? suggest(page, best.selector()) : null;
+        HealEvent event = new HealEvent(element.key(), element.description(), element.file(), element.selector(),
+                best.selector(), round(best.score()), round(runnerUp), page.url(), OffsetDateTime.now().toString(),
+                suggestion);
         events.add(event);
         healedSelectors.put(element.key(), best.selector());
-        log("HEALED %s", event.summary());
+        log("HEALED %s - update %s", event.summary(), element.file());
         record(page, element, best.selector(), "HEALED from '" + element.selector() + "' (score " + round(best.score()) + ")");
         appendToReport(event);
         return page.locator(best.selector());
     }
+
+    /**
+     * Playwright code for a healed element: the first locator hint (getByTestId, getByRole, getByLabel,
+     * getByPlaceholder, getByAltText, getByTitle, getByText) that finds exactly this element, else
+     * {@code page.locator("selector")}.
+     *
+     * @param page     the window
+     * @param selector the element's unique selector
+     * @return Java code, for example {@code page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Add").setExact(true))}
+     */
+    @SuppressWarnings("unchecked")
+    static String suggest(Page page, String selector) {
+        Locator found = page.locator(selector);
+        try {
+            List<List<String>> hints = (List<List<String>>) found.evaluate(Fingerprint.LOCATOR_HINTS_JS);
+            for (List<String> hint : hints) {
+                Hint candidate = hint(page, hint);
+                if (candidate == null || candidate.locator().count() != 1) continue;
+                Object same = candidate.locator().evaluate("(el, s) => el === document.querySelector(s)", selector);
+                if (Boolean.TRUE.equals(same)) return candidate.code();
+            }
+        } catch (PlaywrightException changed) {
+            // the page changed: fall back to the selector
+        }
+        return "page.locator(" + javaString(selector) + ")";
+    }
+
+    /** A locator hint as a locator and as the code that makes it; null for an unknown method or role. */
+    private static Hint hint(Page page, List<String> hint) {
+        String method = hint.get(0);
+        String value = hint.get(1);
+        String text = javaString(value);
+        switch (method) {
+            case "getByTestId":
+                return new Hint(page.getByTestId(value), "page.getByTestId(" + text + ")");
+            case "getByRole": {
+                AriaRole role = roleOf(value);
+                if (role == null) return null;
+                String name = hint.get(2);
+                return new Hint(page.getByRole(role, new Page.GetByRoleOptions().setName(name).setExact(true)),
+                        "page.getByRole(AriaRole." + role.name() + ", new Page.GetByRoleOptions().setName("
+                                + javaString(name) + ").setExact(true))");
+            }
+            case "getByLabel":
+                return new Hint(page.getByLabel(value, new Page.GetByLabelOptions().setExact(true)),
+                        "page.getByLabel(" + text + ", new Page.GetByLabelOptions().setExact(true))");
+            case "getByPlaceholder":
+                return new Hint(page.getByPlaceholder(value, new Page.GetByPlaceholderOptions().setExact(true)),
+                        "page.getByPlaceholder(" + text + ", new Page.GetByPlaceholderOptions().setExact(true))");
+            case "getByAltText":
+                return new Hint(page.getByAltText(value, new Page.GetByAltTextOptions().setExact(true)),
+                        "page.getByAltText(" + text + ", new Page.GetByAltTextOptions().setExact(true))");
+            case "getByTitle":
+                return new Hint(page.getByTitle(value, new Page.GetByTitleOptions().setExact(true)),
+                        "page.getByTitle(" + text + ", new Page.GetByTitleOptions().setExact(true))");
+            case "getByText":
+                return new Hint(page.getByText(value, new Page.GetByTextOptions().setExact(true)),
+                        "page.getByText(" + text + ", new Page.GetByTextOptions().setExact(true))");
+            default:
+                return null;
+        }
+    }
+
+    /** The AriaRole of a role name ("button", "columnheader"), or null if Playwright has none. */
+    private static AriaRole roleOf(String role) {
+        try {
+            return AriaRole.valueOf(role.toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException unknown) {
+            return null;
+        }
+    }
+
+    /** A Java string literal. */
+    static String javaString(String value) {
+        StringBuilder out = new StringBuilder("\"");
+        for (char c : value.toCharArray()) {
+            switch (c) {
+                case '"' -> out.append("\\\"");
+                case '\\' -> out.append("\\\\");
+                case '\n' -> out.append("\\n");
+                default -> {
+                    if (c < 0x20 || c > 0x7e) out.append(String.format("\\u%04x", (int) c));
+                    else out.append(c);
+                }
+            }
+        }
+        return out.append('"').toString();
+    }
+
+    private record Hint(Locator locator, String code) {}
 
     /**
      * Scores every element of the page.

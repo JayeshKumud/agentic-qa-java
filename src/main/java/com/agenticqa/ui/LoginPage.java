@@ -1,25 +1,28 @@
 package com.agenticqa.ui;
 
 import com.agenticqa.ui.healing.Healer;
+import com.agenticqa.ui.healing.HealingPage;
+import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 
 /**
  * Page object of the login page, shown after log out ({@link CommonActions#logout}) and before sign in.
  * Steps talk to this class and never use selectors themselves.
  * <p>
- * The selectors live in {@code src/main/resources/locators/loginpage.json}, not in this class.
+ * Its locators are written here, on a self-healing page ({@link HealingPage}).
  */
 public class LoginPage implements PageComponents {
-
-    /** Name of the locator file, locators/loginpage.json. */
-    public static final String LOCATORS = "loginpage";
 
     /** The browser page title (the tab) of the login page. DUMMY: replace with the real title. */
     public static final String PAGE_TITLE = "Sign in to Open Platform";
 
+    /** The window; its locators heal. */
     private final Page page;
+
+    /** The same window; its locators never heal. */
+    private final Page plainPage;
+
     private final Healer healer;
-    private final PageElements el;
 
     /**
      * Wraps the window that shows the login page.
@@ -28,27 +31,50 @@ public class LoginPage implements PageComponents {
      * @param healer this scenario's healer
      */
     public LoginPage(Page page, Healer healer) {
-        this.page = page;
+        this.page = HealingPage.of(page, healer, "LoginPage");
+        this.plainPage = HealingPage.plain(page);
         this.healer = healer;
-        this.el = new PageElements(page, healer, LOCATORS);
     }
 
-    /** @return the title of the browser page */
     @Override
-    public String getTitle() {
-        return page.title();
+    public Page window() {
+        return plainPage;
     }
 
-    /** @return this page's elements, used by the shared actions of {@link PageComponents} */
     @Override
-    public PageElements elements() {
-        return el;
+    public Healer healer() {
+        return healer;
+    }
+
+    /** @return the login form */
+    public Locator loginForm() {
+        return page.locator("#kc-form-login");
+    }
+
+    /** @return the username or email field */
+    public Locator usernameInput() {
+        return page.locator("#username");
+    }
+
+    /** @return the password field */
+    public Locator passwordInput() {
+        return page.locator("#password");
+    }
+
+    /** @return the sign in button */
+    public Locator signInButton() {
+        return page.locator("#kc-login");
+    }
+
+    /** @return the invalid username or password error message; may rightly be missing, so never healed */
+    public Locator invalidLoginError() {
+        return plainPage.getByText("Invalid username or password");
     }
 
     /**
      * Checks that the login page is shown: the browser page title is {@value #PAGE_TITLE} and the sign in button
-     * is visible. Waits up to ui.waits.assertionMs for the page to
-     * appear, for example right after log out.
+     * is visible, then waits until the window is ready. Waits for the page to appear, for example right after log
+     * out.
      *
      * @return this page
      * @throws AssertionError if the title or the sign in button is not shown
@@ -56,7 +82,8 @@ public class LoginPage implements PageComponents {
     @Override
     public LoginPage verifyDisplayed() {
         CommonActions.assertTitle(page, PAGE_TITLE);
-        CommonActions.assertVisible(el.get("signInButton"), "the sign in button of the login page");
+        CommonActions.assertVisible(signInButton(), "the sign in button of the login page");
+        shared().waitUntilReady();
         return this;
     }
 
@@ -71,9 +98,9 @@ public class LoginPage implements PageComponents {
      */
     public HomePage signIn(String username, String password) {
         verifyDisplayed(); // waits for the login page (title, sign in button), so no lookup runs mid-redirect
-        el.get("usernameInput").fill(username);
-        el.get("passwordInput").fill(password);
-        el.get("signInButton").click();
+        usernameInput().fill(username);
+        passwordInput().fill(password);
+        signInButton().click();
         page.waitForLoadState();
         return new HomePage(page, healer).verifyDisplayed();
     }

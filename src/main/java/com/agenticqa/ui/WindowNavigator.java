@@ -13,27 +13,35 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * Moves between the app's windows, injected into step classes by PicoContainer next to {@link Pages}:
+ * Moves a scenario between the app's windows, injected into step classes by PicoContainer next to {@link Pages}.
+ * {@link #current()} is the page object of the window the scenario is on; every grid step, the screenshots and
+ * {@code windows.current()} use that window. Which function to use (docs/windows.md):
+ * <table>
+ *   <caption>Functions</caption>
+ *   <tr><th>Function</th><th>In one line</th><th>Opens a window?</th><th>Changes the current window?</th></tr>
+ *   <tr><td>{@link #current()}</td><td>which window am I on</td><td>no</td><td>no</td></tr>
+ *   <tr><td>{@link #switchToWindow(Window)}</td><td>go to an app window by name, opening it if needed</td>
+ *       <td>if it is not open</td><td>yes</td></tr>
+ *   <tr><td>{@link #open(Runnable, String)}</td><td>open a window with your own action and go to it</td>
+ *       <td>your action does</td><td>yes</td></tr>
+ *   <tr><td>{@link #switchTo(String)}</td><td>go to a window that is already open, by title</td><td>never</td><td>yes</td></tr>
+ *   <tr><td>{@link #window(String)}</td><td>find an open window by title, without going to it</td><td>never</td><td>no</td></tr>
+ *   <tr><td>{@link #makeCurrent(PageComponents)}</td><td>make this page object's window current</td><td>never</td><td>yes</td></tr>
+ * </table>
  * <pre>
- * public WindowSteps(WindowNavigator windows, Pages pages) { ... }
- *
  * PricePage price = windows.switchToWindow(Window.PRICE_BOOKING);  // opens it from the home page
- * price.openFilter();
  * windows.switchToWindow(Window.CUSTOMER_WINDOW);                 // opens it from Price Booking
  * windows.switchToWindow(Window.PRICE_BOOKING);                   // back, already open
  * windows.switchToWindow(Window.HOME);                            // the first window
- * pages.price().openFilter();                                      // a later step, same window
+ * windows.open(() -&gt; reportLink.click(), "Report");              // a window opened by any other action
+ * windows.switchTo("Report");                                     // an open window, by title
  * </pre>
- * Every window has one dropdown button (found by its data-testid), so a window is opened by its option only: the
- * current window's dropdown button is clicked, then the option. The new window becomes the current one, so the
- * next switch starts from it, and its page object is stored in the session, so {@code pages.price()},
- * {@code pages.customers()} return it in later steps.
- * <p>
  * PicoContainer creates one navigator per scenario and gives the same instance to every step class, so the
  * current window is per scenario without a ThreadLocal.
  */
@@ -43,8 +51,10 @@ public class WindowNavigator {
 
     private final TestSession session;
     private final Pages pages;
-    /** Windows opened in this scenario. */
+    /** Page objects of the app's windows opened in this scenario. */
     private final Map<Window, PageComponents> opened = new EnumMap<>(Window.class);
+    /** Windows opened in this scenario, by title. */
+    private final Map<String, Page> windows = new LinkedHashMap<>();
     /** The window steps are on; null means the home page. */
     private PageComponents current;
 
@@ -60,46 +70,125 @@ public class WindowNavigator {
     }
 
     /**
-     * Switches to a window, opening it if needed, so the next steps act on it:
-     * {@code windows.switchToWindow(Window.PRICE_BOOKING)}.
+     * WHICH WINDOW AM I ON: the page object of the last window opened or switched to, else the home page. Never
+     * opens or switches.
+     *
+     * @return the current page object
+     */
+    public PageComponents current() {
+        return current != null ? current : pages.home();
+    }
+
+    /**
+     * GO TO AN APP WINDOW BY NAME, OPENING IT IF NEEDED: {@code windows.switchToWindow(Window.PRICE_BOOKING)}.
      * <ul>
      *   <li>{@link Window#HOME}: the scenario's first window.</li>
-     *   <li>A window opened earlier in this scenario: brought to the front; nothing is clicked.</li>
+     *   <li>A window opened earlier in this scenario and still showing: brought to the front; nothing is clicked.</li>
      *   <li>Otherwise it is opened from the current window: its dropdown button is clicked, then the option
-     *       {@link Window#text()}; the new window's title must be that text, then it is maximized and its page
-     *       fills it. Its page object is {@link Window#page()}.</li>
+     *       {@link Window#text()}; the new window's title must be that text, then it is maximized, its page fills it,
+     *       and its page object ({@link Window#page()}) checks it ({@code verifyDisplayed()}).</li>
      * </ul>
      *
      * @param window the window
      * @param <T>    the page type, taken from the variable it is assigned to
-     * @return the page object of that window
-     * @throws AssertionError if a new window's title is not the window's text
+     * @return the page object of that window, now current
+     * @throws AssertionError if a check fails, or the window does not open
      */
     public <T extends PageComponents> T switchToWindow(Window window) {
         if (window == Window.HOME) return makeCurrent(pages.home());
         PageComponents target = opened.get(window);
-        if (target == null || target.elements().page().isClosed()) {
-            target = keep(window.page(), openWindow(current(), window.text(), window.page()));
-            Page shown = target.elements().page();
-            // the app may load the new window into the window it was opened from (Price -> Unique in the same
-            // browser window): that window no longer shows its old page, so forget it; switching back opens it again
-            opened.values().removeIf(old -> old.elements().page() == shown);
-            session.useGrid(shown, null);   // a grid chosen for the old page does not apply to the new one
+        if (target == null || target.window().isClosed()) {
+            PageComponents from = current();
+            Page shown = openWindow(() -> from.selectDropdownOption(window.text()), window.text(), from::verifyDisplayed);
+            BrowserWindow.maximize(shown);
+            BrowserWindow.resize(shown);
+            target = keep(window.page(), create(window.page(), shown, from.healer()));
+            target.verifyDisplayed();   // the window's own check, for example PricePage: Search Data button
             opened.put(window, target);
         }
         return makeCurrent(target);
     }
 
-    /** @return the page object of the window steps are on: the last one switched to, else the home page */
-    public PageComponents current() {
-        return current != null ? current : pages.home();
+    /**
+     * OPEN A WINDOW WITH YOUR OWN ACTION AND GO TO IT: runs the action (a click, a navigate), waits for the window it
+     * opened (a new tab, an open one reused, or the same tab with a new page), checks its title, waits until it is
+     * ready and makes it current. A window whose title is one of the app's ({@link Window}) gets that window's page
+     * object and is remembered, so {@link #switchToWindow} finds it; any other gets a {@link GenericPage}.
+     * <pre>
+     * windows.open(() -&gt; pages.home().window().getByRole(AriaRole.LINK, ...).click(), "Report");
+     * </pre>
+     *
+     * @param openAction what opens the window
+     * @param title      its expected title, and its name for {@link #switchTo}; needed when no new tab appears
+     *                   (a reused window, or the same tab with a new page); null to accept any new tab
+     * @return the window (the browser page)
+     * @throws AssertionError if no window shows up in time, or its title is wrong
+     */
+    public Page open(Runnable openAction, String title) {
+        return open(openAction, title, null);
     }
 
+    /**
+     * {@link #open(Runnable, String)}, after checking that the current window is ready, for an action that may run
+     * before it is: {@code windows.open(() -> link.click(), "Report", () -> pricePage.verifyDisplayed())}.
+     *
+     * @param openAction what opens the window
+     * @param title      its expected title, or null
+     * @param ready      checks the current window first, or null
+     * @return the window
+     */
+    public Page open(Runnable openAction, String title, Runnable ready) {
+        Page window = openWindow(openAction, title, ready);
+        makeCurrent(pageObjectOf(window));
+        return window;
+    }
+
+    /**
+     * GO TO A WINDOW THAT IS ALREADY OPEN, BY TITLE, however it was opened: finds it with {@link #window} and makes it
+     * current, with its page object (an app window's own, else a {@link GenericPage}). Never opens one.
+     *
+     * @param title the window's title
+     * @return the window
+     * @throws AssertionError if no open window has that title
+     */
+    public Page switchTo(String title) {
+        Page window = window(title);
+        makeCurrent(pageObjectOf(window));
+        return window;
+    }
+
+    /**
+     * FIND AN OPEN WINDOW BY TITLE, WITHOUT GOING TO IT: from the windows the navigator opened, else from every open
+     * tab. The current window does not change.
+     *
+     * @param title the window's title
+     * @return the window (the browser page)
+     * @throws AssertionError if no open window has that title
+     */
+    public Page window(String title) {
+        Page known = windows.get(title);
+        if (known != null && !known.isClosed()) return known;
+        for (Page page : session.page().context().pages()) {
+            if (title.equals(titleOf(page))) return page;
+        }
+        throw new AssertionError("No open window has the title '" + title + "'. Open windows: "
+                + session.page().context().pages().stream().map(WindowNavigator::titleOf).toList());
+    }
+
+    /**
+     * MAKE THIS PAGE OBJECT'S WINDOW CURRENT: brings it to the front; no lookup, no checks. For a page a step opened
+     * by its URL: {@code windows.makeCurrent(pages.customers().open())}.
+     *
+     * @param page the page object
+     * @param <T>  its type
+     * @return the page object
+     */
     @SuppressWarnings("unchecked")
-    private <T extends PageComponents> T makeCurrent(PageComponents target) {
-        target.elements().page().bringToFront();
-        current = target;
-        return (T) target;
+    public <T extends PageComponents> T makeCurrent(PageComponents page) {
+        page.window().bringToFront();
+        current = page;
+        log.info("Now on the window '{}'", titleOf(page.window()));
+        return (T) page;
     }
 
     /** Stores the page object of an opened window in the session, so pages.get(type) returns it. */
@@ -108,84 +197,111 @@ public class WindowNavigator {
     }
 
     /**
-     * Clicks the dropdown button and the option on {@code from}, waits for the window that opens and for its title
-     * to become {@code option}, checks the title with TestNG, maximizes the window, makes the page fill it, creates
-     * the page object on it and waits until that page is ready ({@link PageComponents#verifyDisplayed()}).
-     * <p>
-     * It does not rely on {@code from} being the new window's opener ({@code page.waitForPopup}), because apps open
-     * windows in three ways:
+     * OPEN A WINDOW AND WAIT FOR IT, WITHOUT GOING TO IT. It does not rely on the current window being the new
+     * window's opener ({@code page.waitForPopup}), because apps open windows in three ways:
      * <ol>
-     *   <li>{@code from} opens it, or another window does (for example the home window opens every window): a new
-     *       page appears in the browser context, whichever window opened it.</li>
-     *   <li>the app reuses a window that is already open ({@code window.open(url, name)}), or loads the new page
-     *       into {@code from} itself (Price Booking becomes Unique Window in the same browser window): no new page
-     *       appears, so the window is found by its title {@code option}. In the second case {@code from}'s page
-     *       object is forgotten, so switching back to it opens it again.</li>
-     *   <li>the option is clicked before {@code from} is ready, or the app opens the window only after a slow call:
-     *       {@code from} is checked first ({@link PageComponents#verifyDisplayed()}) and the wait lasts up to
-     *       ui.waits.navigationMs.</li>
+     *   <li>the current window opens it, or another one does (the home window may open every window): a new page
+     *       appears in the browser context, whichever window opened it.</li>
+     *   <li>the app reuses a window that is already open ({@code window.open(url, name)}): found by its title.</li>
+     *   <li>the app loads the new page into the current window itself (Price Booking becomes Unique Window): found
+     *       by its title. The old page's page object and title are then forgotten, so switching back opens it
+     *       again, and a grid picked for the old page no longer applies.</li>
      * </ol>
+     * Then it waits for the window to load, checks its title and waits until it is ready
+     * ({@link SharedElements#waitUntilReady()}).
      */
-    private static <T extends PageComponents> T openWindow(PageComponents from, String option, Class<T> type) {
-        from.verifyDisplayed();
-        Page window = clickAndFindWindow(from, option);
-        window.waitForLoadState();
-        CommonActions.assertTitle(window, option);
-        BrowserWindow.maximize(window);
-        BrowserWindow.resize(window);
-        T pageObject = create(type, window, from.elements().healer());
-        pageObject.verifyDisplayed();   // the window's own "ready" check, for example PricePage: Search Data button
-        return pageObject;
-    }
-
-    /**
-     * Clicks the option on {@code from} and returns the window it opened: the first page that was not in the browser
-     * context before the click, else an already open window (other than {@code from}) whose title is
-     * {@code option}, else {@code from} itself once its title is {@code option} (the page was replaced in place). Checks every 250 ms, up to ui.waits.navigationMs.
-     *
-     * @throws AssertionError if neither shows up in time; the message lists the open windows
-     */
-    private static Page clickAndFindWindow(PageComponents from, String option) {
-        Page source = from.window();
+    private Page openWindow(Runnable openAction, String title, Runnable ready) {
+        if (ready != null) ready.run();
+        Page source = current().window();
         BrowserContext context = source.context();
         Set<Page> before = Collections.newSetFromMap(new IdentityHashMap<>());
         before.addAll(context.pages());
         String sourceTitle = titleOf(source);
 
-        from.selectDropdownOption(option);
+        openAction.run();
+        Page window = findOpened(source, sourceTitle, before, title);
 
+        window.waitForLoadState();
+        if (window == source) session.useGrid(window, null);   // replaced in place: a grid picked for the old page is gone
+        // a page object here shows an old page now: switching back opens it again
+        opened.values().removeIf(old -> old.window() == window);
+        if (title != null) {
+            CommonActions.assertTitle(window, title);
+            windows.entrySet().removeIf(e -> e.getValue() == window && !e.getKey().equals(title));
+            windows.put(title, window);
+        }
+        new SharedElements(window, session.healer()).waitUntilReady();
+        return window;
+    }
+
+    /**
+     * WHICH WINDOW DID THE ACTION OPEN: a new tab, else another open window with {@code title} (reused), else
+     * {@code source} once it shows {@code title} (replaced in the same tab). Checks every 250 ms, up to
+     * ui.waits.navigationMs.
+     *
+     * @throws AssertionError if none shows up in time; the message lists the open windows
+     */
+    private static Page findOpened(Page source, String sourceTitle, Set<Page> before, String title) {
+        BrowserContext context = source.context();
         long end = System.currentTimeMillis() + Settings.getNavigationMs();
         while (true) {
             for (Page page : context.pages()) {
                 if (!before.contains(page)) {
-                    log.info("'{}' opened a new window from '{}'", option, sourceTitle);
+                    log.info("'{}' opened a new window from '{}'", title == null ? page.url() : title, sourceTitle);
                     return page;
                 }
             }
-            for (Page page : context.pages()) {
-                if (page != source && !page.isClosed() && option.equals(titleOf(page))) {
-                    log.info("'{}' is an already open window (reused), not a new one", option);
-                    return page;
+            if (title != null) {
+                for (Page page : context.pages()) {
+                    if (page != source && !page.isClosed() && title.equals(titleOf(page))) {
+                        log.info("'{}' is an already open window (reused), not a new one", title);
+                        return page;
+                    }
                 }
-            }
-            if (option.equals(titleOf(source))) {
-                log.info("'{}' replaced '{}' in the same window", option, sourceTitle);
-                return source;
+                if (!source.isClosed() && title.equals(titleOf(source))) {
+                    log.info("'{}' replaced '{}' in the same window", title, sourceTitle);
+                    return source;
+                }
             }
             if (System.currentTimeMillis() >= end) {
                 List<String> open = context.pages().stream().map(WindowNavigator::titleOf).toList();
-                throw new AssertionError("Clicked '" + option + "' on '" + sourceTitle + "', but within "
-                        + Settings.getNavigationMs() + " ms no new window opened and no open window has the title '"
-                        + option + "'. Open windows: " + open);
+                throw new AssertionError("Opened '" + (title == null ? "a window" : title) + "' from '" + sourceTitle
+                        + "', but within " + Settings.getNavigationMs() + " ms no new window opened"
+                        + (title == null ? "" : " and no open window has the title '" + title + "'")
+                        + ". Open windows: " + open);
             }
-            source.waitForTimeout(250);   // lets Playwright process the browser's events while waiting
+            if (!source.isClosed()) source.waitForTimeout(250);   // lets Playwright process the browser's events
+            else context.pages().stream().filter(p -> !p.isClosed()).findFirst().ifPresent(p -> p.waitForTimeout(250));
         }
+    }
+
+    /**
+     * WHICH PAGE OBJECT BELONGS TO THIS WINDOW: the known one, else its app window's (by title, kept), else the home
+     * page for the first window, else a {@link GenericPage}.
+     */
+    private PageComponents pageObjectOf(Page window) {
+        for (PageComponents page : opened.values()) {
+            if (page.window() == window) return page;
+        }
+        String shownTitle = titleOf(window);
+        for (Window app : Window.values()) {
+            if (app == Window.HOME || !app.text().equals(shownTitle)) continue;
+            PageComponents known = session.knownPageComponent(app.page());
+            PageComponents page = known != null && known.window() == window
+                    ? known   // already kept for this window
+                    : keep(app.page(), create(app.page(), window, session.healer()));
+            opened.put(app, page);
+            log.info("Found the window '{}', opened without the navigator", app);
+            return page;
+        }
+        if (window == session.page()) return pages.home();
+        return create(GenericPage.class, window, session.healer());
     }
 
     /** The page's title, or "" while it is loading or closing. */
     private static String titleOf(Page page) {
         try {
-            return page.title();
+            return page.isClosed() ? "" : page.title();
         } catch (PlaywrightException loadingOrClosed) {
             return "";
         }

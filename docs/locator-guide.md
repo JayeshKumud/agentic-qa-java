@@ -1,30 +1,23 @@
 # Finding and writing locators
 
-How to find a good locator for an element in the browser, write it in a `locators/<page>.json` file, and use it
-from a page object. For the file format itself, see [locators.md](locators.md).
+How to find a good locator for an element in the browser, write it in a page object, and use it. How page objects
+hold their locators (and why some never heal): [locators.md](locators.md).
 
 ## 1. How a locator gets used
 
-Every entry in a locator file ends up as one string passed to Playwright:
+A page object writes each element as one method, with Playwright's own methods on its self-healing `page`:
 
 ```java
-page.locator(definition.selector())      // PageElements / SmartLocator
+public Locator searchInput()  { return page.locator("#search-input"); }
+public Locator signInButton() { return page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign in")); }
+
+searchInput().fill("Ada");     // the page object's actions use the methods
+signInButton().click();
 ```
 
-So the `selector` in the JSON must be a **Playwright selector string**. Playwright looks at how the string starts
-and picks a search engine for it. A string with no prefix is read as **CSS**.
-
-```json
-{
-  "searchInput": { "selector": "#search-input", "description": "search input" },
-  "addButton":   "#add-customer-button"
-}
-```
-
-```java
-el.get("searchInput").fill("Ada");     // the page object asks for the element by name
-el.get("addButton").click();
-```
+`page.locator(...)` takes a **Playwright selector string**. Playwright looks at how the string starts and picks a
+search engine for it. A string with no prefix is read as **CSS**. The `getBy...` methods build such strings for
+you ([section 4](#how-the-getby-methods-map-to-strings)).
 
 ## 2. Finding the element in the browser
 
@@ -61,8 +54,8 @@ mvn -q exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="code
 ```
 
 Use the **Pick locator** button in the recorder window, hover over an element, and copy what it shows, for
-example `getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign in"))`. Turn it into a selector
-string with the table in [section 4](#4-selector-strings).
+example `getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign in"))`. Paste it after `page.`
+in the page object's locator method.
 
 ## 3. Which locator to choose
 
@@ -128,69 +121,49 @@ document it as public syntax. At the end, `i` means "contains, any case" and `s`
 | `getByTitle("Close")` | `[title="Close"]` |
 | `getByAltText("Logo")` | `img[alt="Logo"]` |
 
-## 5. Writing it in JSON
+## 5. Writing it in Java
 
 ### Quotes and backslashes
 
-A JSON string is written in double quotes. A double quote **inside** the selector must be written `\"`. JSON
-removes the backslash when the file is read, so Playwright never sees it.
+A Java string is written in double quotes. A double quote **inside** the selector must be written `\"`; single
+quotes, or no quotes, need no backslash:
 
-```json
-"loginButton": { "selector": "[type=\"submit\"][name=\"login\"]" }
+```java
+page.locator("[type=\"submit\"][name=\"login\"]")
+page.locator("[type='submit'][name='login']")
+page.locator("[type=submit][name=login]")
+page.locator("xpath=//*[@type='submit' and @name='login']")
 ```
-
-Single quotes, or no quotes, need no backslash:
-
-```json
-"loginButton": { "selector": "[type='submit'][name='login']" }
-"loginButton": { "selector": "[type=submit][name=login]" }
-"loginButton": { "selector": "xpath=//*[@type='submit' and @name='login']" }
-```
-
-| You write | Starts with `//`? | Needs `\`? |
-|---|---|---|
-| CSS with `"` inside | no | yes, `\"` |
-| CSS with `'` or no quotes | no | no |
-| XPath | yes (`xpath=//...`) | no, if you use `'` |
 
 `//` belongs to XPath only (it means "anywhere in the page"); CSS never uses it.
 
 ### Self-healing or not
 
-```json
-"signInButton": { "selector": "#kc-login", "description": "sign in button" },
-"errorMessage": { "selector": "text=Invalid username or password", "heal": false }
+```java
+public Locator signInButton() { return page.locator("#kc-login"); }                                   // heals
+public Locator errorMessage() { return plainPage.getByText("Invalid username or password"); }        // never heals
 ```
 
-- `heal` is `true` by default: if the selector stops matching, the healer looks for the element that looks like
+- On `page`, the locator heals: if the selector stops matching, the healer looks for the element that looks like
   the one it saw last time (see [healing.md](healing.md)).
-- Use `"heal": false` for elements that may legitimately be missing, such as an error message, a result row, or an
+- Use `plainPage` for elements that may legitimately be missing, such as an error message, a result row, or an
   empty-list message. Otherwise their absence starts a search for a look-alike.
 
-### One entry for many elements (placeholders)
-
-Write a word in capitals in the selector and replace it when you use the locator:
-
-```json
-"roleLogin": { "selector": "[data-testid='modal-box'] button.role_login_ROLE" },
-"rowTitle":  { "selector": "[row-index='MYROW'] div[col-id='title']", "heal": false }
-```
+### One method for many elements (a parameter)
 
 ```java
-el.get("roleLogin", "ROLE", "COE").click();      // button.role_login_COE
-el.get("rowTitle", "MYROW", "0").textContent();  // row 0
+public Locator roleLogin(String role) { return page.locator("[data-testid='modal-box'] button.role_login_" + role); }
+public Locator rowTitle(int row)      { return plainPage.locator("[row-index='" + row + "'] div[col-id='title']"); }
+
+roleLogin("COE").click();          // button.role_login_COE
+rowTitle(0).textContent();         // row 0
 ```
 
 ### An element inside another one
 
-```json
-"rows":    { "selector": "#customers-table tr.customer-row", "heal": false },
-"rowName": { "selector": ".col-name", "heal": false }
-```
-
 ```java
-Locator firstRow = el.get("rows").first();
-String name = el.within(firstRow, "rowName").textContent();   // .col-name inside that row
+Locator firstRow = rows().first();
+String name = firstRow.locator(".col-name").textContent();   // .col-name inside that row
 ```
 
 ### By id
@@ -204,16 +177,13 @@ All of these find `<input id="username">`:
 | `[id="username"]` | CSS attribute | works for any id, even with special characters |
 | `xpath=//*[@id='username']` | XPath | only if you need XPath anyway |
 
-```json
-"usernameField": "#username",
-"passwordField": { "selector": "#password", "description": "password input" },
-"signInButton":  { "selector": "id=kc-login", "description": "sign in button" },
-"errorBox":      { "selector": "[id='error-box']", "description": "error message", "heal": false }
-```
-
 ```java
-el.get("usernameField").fill("system");
-el.get("signInButton").click();
+public Locator usernameField() { return page.locator("#username"); }
+public Locator signInButton()  { return page.locator("id=kc-login"); }
+public Locator errorBox()      { return plainPage.locator("[id='error-box']"); }
+
+usernameField().fill("system");
+signInButton().click();
 ```
 
 When `#id` does not work:
@@ -223,8 +193,8 @@ When `#id` does not work:
 - **Generated ids** such as `mat-input-7`, `ember123` or `j_idt45` change on every build or load. Use the label,
   name, role or test id.
 - **Ids with a changing part**, for example `row-17-delete`: match the fixed part with `[id^="row-"]` (starts
-  with), `[id$="-delete"]` (ends with) or `[id*="delete"]` (contains), or use a placeholder,
-  `"#row-MYROW-delete"`, with `el.get("deleteButton", "MYROW", "17")`.
+  with), `[id$="-delete"]` (ends with) or `[id*="delete"]` (contains), or a parameter:
+  `deleteButton(int row) { return page.locator("#row-" + row + "-delete"); }`.
 
 ### By type (for example a password field)
 
@@ -237,14 +207,12 @@ All of these find `<input type="password" name="password">`:
 | `input[type="password"][name="password"]` | CSS, two attributes | stricter, if there is more than one password field |
 | `xpath=//input[@type='password']` | XPath | the same, as XPath |
 
-```json
-"passwordInput":   { "selector": "input[type='password']", "description": "password input" },
-"newPassword":     { "selector": "input[type='password'][name='newPassword']", "description": "new password" },
-"confirmPassword": { "selector": "input[type='password'][name='confirmPassword']", "description": "confirm password" }
-```
-
 ```java
-el.get("passwordInput").fill(password);
+public Locator passwordInput()   { return page.locator("input[type='password']"); }
+public Locator newPassword()     { return page.locator("input[type='password'][name='newPassword']"); }
+public Locator confirmPassword() { return page.locator("input[type='password'][name='confirmPassword']"); }
+
+passwordInput().fill(password);
 ```
 
 - A login form usually has one password field, so `input[type='password']` is unique and survives id and name
@@ -265,19 +233,16 @@ A table with a Name column and a Select column, where each Select button carries
 <tr><td>NBE</td><td><button class="button button-small button-kkk role_login_NBE">Select</button></td></tr>
 ```
 
-One entry with a placeholder serves every row ([`homepage.json`](../src/main/resources/locators/homepage.json)):
-
-```json
-"selectButtonByName": {
-  "selector": "button.button-small.button-kkk.role_login_MYNAME",
-  "description": "Select button in the row whose Name column is MYNAME"
-}
-```
+One method with a parameter serves every row ([`HomePage`](../src/main/java/com/agenticqa/ui/HomePage.java)):
 
 ```java
 // HomePage
+public Locator selectButtonByName(String name) {
+    return page.locator("button.button-small.button-kkk.role_login_" + name);
+}
+
 public HomePage selectByName(String name) {
-    clickAndWait(el.get("selectButtonByName", "MYNAME", name));   // button....role_login_COE
+    clickAndWait(selectButtonByName(name));   // button....role_login_COE
     return this;
 }
 
@@ -289,73 +254,72 @@ The class can only match that row's button, so the Name column is never read. CS
 spaces, so this works for names like `COE`. If the button's class does not contain the name (or the name has
 spaces), find the row by its first cell and the button inside it:
 
-```json
-"selectButtonByName": {
-  "selector": "xpath=//tr[td[1][normalize-space()='MYNAME']]//button[contains(@class,'button-kkk')]"
-}
+```java
+return page.locator("xpath=//tr[td[1][normalize-space()='" + name + "']]//button[contains(@class,'button-kkk')]");
 ```
 
 ## 6. Examples
 
-The element, then a good entry for it:
+The element, then a good locator method for it:
 
 ```html
 <input id="username" name="username" type="text">              <!-- label: "Username or email" -->
 ```
-```json
-"usernameField": { "selector": "#username", "description": "user name input" }
+```java
+public Locator usernameField() { return page.locator("#username"); }
 ```
 
 ```html
 <button type="submit" name="login" class="btn btn-primary">Sign in</button>
 ```
-```json
-"loginButton": { "selector": "role=button[name='Sign in']", "description": "sign in button" }
+```java
+public Locator loginButton() { return page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign in").setExact(true)); }
 ```
-or, if the text may be translated: `"selector": "[type=submit][name=login]"`
+or, if the text may be translated: `page.locator("[type=submit][name=login]")`
 
 ```html
 <input placeholder="Search customers" class="form-control">
 ```
-```json
-"searchInput": { "selector": "[placeholder='Search customers']", "description": "search input" }
+```java
+public Locator searchInput() { return page.getByPlaceholder("Search customers"); }
 ```
 
 ```html
 <div data-testid="change-role">Change role</div>
 ```
-```json
-"roleTitle": { "selector": "data-testid=change-role", "description": "change role title" }
+```java
+public Locator roleTitle() { return page.getByTestId("change-role"); }
 ```
 
 ```html
 <span class="alert">Invalid username or password.</span>
 ```
-```json
-"invalidLoginError": { "selector": "text=Invalid username or password", "heal": false }
+```java
+public Locator invalidLoginError() { return plainPage.getByText("Invalid username or password"); }
 ```
 
 ```html
 <tr><td>Ada Lovelace</td><td><button>Delete</button></td></tr>
 ```
-```json
-"deleteButtonOfRow": { "selector": "xpath=//tr[td[text()='NAME']]//button[text()='Delete']", "heal": false }
-```
 ```java
-el.get("deleteButtonOfRow", "NAME", "Ada Lovelace").click();
+public Locator deleteButtonOfRow(String name) {
+    return plainPage.locator("xpath=//tr[td[text()='" + name + "']]//button[text()='Delete']");
+}
+
+deleteButtonOfRow("Ada Lovelace").click();
 ```
 
 ## 7. Common mistakes
 
 | Mistake | What happens | Fix |
 |---|---|---|
-| `"selector": "Save Layout"` | read as CSS: a `<Layout>` tag inside a `<Save>` tag, never matches | `text=Save Layout` |
-| `"selector": "Username or email"` | read as CSS, never matches | `internal:label="Username or email"i`, or the input's `#id` |
+| `page.locator("Save Layout")` | read as CSS: a `<Layout>` tag inside a `<Save>` tag, never matches | `page.getByText("Save Layout")` |
+| `page.locator("Username or email")` | read as CSS, never matches | `page.getByLabel("Username or email")`, or the input's `#id` |
 | `[type=submit] [name=login]` (space) | `name=login` **inside** a `type=submit` element | `[type=submit][name=login]` |
 | `.btn .btn-primary` (space) | `.btn-primary` inside `.btn` | `.btn.btn-primary` |
-| `"[name="login"]"` in JSON | the inner `"` ends the JSON string: invalid file | `"[name=\"login\"]"` or `"[name='login']"` |
+| `"[name="login"]"` in Java | the inner `"` ends the string: does not compile | `"[name=\"login\"]"` or `"[name='login']"` |
 | `//button` in a CSS selector | not CSS | `xpath=//button`, or the CSS `button` |
-| a selector matching 2+ elements | the action fails with "strict mode violation" | make it more specific, or use `within(...)` |
+| a selector matching 2+ elements | the action fails with "strict mode violation" | make it more specific, or search inside its parent (`row.locator(...)`) |
 | `role=button[name="Add Master"]` on a button with an icon or `::after` | finds nothing: the quoted name must be the **whole** accessible name, and the icon or `::after` text is part of it | `role=button[name=/Add Master/]`, or `button:has(span.dropdown-menu-text:text-is('Add Master'))` |
 | a generated id (`#mat-input-7`) | breaks on the next build | use the label, role, name or test id |
 
@@ -365,5 +329,5 @@ el.get("deleteButtonOfRow", "NAME", "Ada Lovelace").click();
 - **Playwright Inspector:** run a scenario with `PWDEBUG=1` set, and type a selector in the Inspector's locator
   box: it highlights what it finds.
 - **In a run:** a selector that finds nothing waits until `ui.waits.actionMs` and fails with the selector in the
-  message. A `heal: true` element that is healed is logged in `target/healing/heals.jsonl`, with the new selector
-  to put in the JSON file.
+  message. A healing locator that is healed is logged in `target/healing/heals.jsonl`, with the new selector and
+  the page object's line to put it in (`file`).

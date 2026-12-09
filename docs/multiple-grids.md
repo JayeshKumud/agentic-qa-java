@@ -86,7 +86,7 @@ Pick a column that **only that grid** has, and write its header exactly as shown
 ```java
 GridLibrary grid = pages.price().grid();               // the Price window's grid: the only one, or the one picked
 GridLibrary bookings = pages.price().grid("Booking");  // the grid with a Booking column, whatever was picked
-GridLibrary inPanel = pages.price().gridIn("bookingsGrid"); // the grid in the bookingsGrid element of pricepage.json
+GridLibrary inPanel = pages.price().gridIn("bookingsGrid"); // the grid in PricePage's bookingsGrid() element
 GridLibrary chosen = windows.current().grid();         // the current window's grid, as GridSteps uses it
 new GridLibrary(page, healer, "Booking");              // the same, without a page object
 new GridLibrary(page, healer, page.locator("#bookings"), "#bookings"); // a container, without a page object
@@ -146,13 +146,12 @@ Prefer `grid("Booking")` or `gridIn("bookingsGrid")` in code: it says which grid
 ## Grids with the same columns: pick by container
 
 When both grids show exactly the same columns, no column tells them apart. Pick the grid by the element it is in
-instead. Add that element to the page's locator file (for the Price window, `locators/pricepage.json`):
+instead. Add that element to the page object as a locator method (for the Price window, `PricePage`):
 
-```json
-"bookingsGrid": {
-  "selector": "#bookings",
-  "description": "the panel around the Bookings grid",
-  "heal": false
+```java
+/** @return the panel around the Bookings grid */
+public Locator bookingsGrid() {
+    return plainPage.locator("#bookings");
 }
 ```
 
@@ -168,13 +167,13 @@ GridLibrary bookings = pages.price().gridIn("bookingsGrid").waitUntilLoaded();
 ```
 
 The locator can point at the element **around** the grid (a panel, a tab, a `div` with an id: `#bookings`) or at the
-**grid element itself** (`#bookings .ag-root-wrapper`); either way the grid is the one in it. The name is looked up in
-the locator file of the page object the step works on (`windows.current()`), so the locator belongs in that page's
-file, not in `grid.json`.
+**grid element itself** (`#bookings .ag-root-wrapper`); either way the grid is the one in it, and the container is
+never healed. The name is looked up in the page object the step works on (`windows.current()`, with
+`locatorNamed`), so the locator belongs in that page object, not in `grid.json`.
 
 | Message | Means | Fix |
 |---|---|---|
-| `No locator 'bookingGrid' in locators/pricepage.json or locators/common.json. Locators: [...]` (IllegalArgumentException) | the name is not in the current page's locator file | check the spelling, or add the locator |
+| `PricePage has no locator 'bookingGrid': add a method public Locator bookingGrid() { ... }, or use one of: ...` (IllegalArgumentException) | the current page object has no locator with that name | check the spelling, or add the locator method |
 | `Expected the grid in 'bookingsGrid' to be shown within 15000 ms, on <url>` | the element has no grid in it (yet), or the locator finds nothing | check the selector; open the tab or panel that shows the grid first |
 | `2 grids in 'bookingsGrid' on <url>: make its locator match the element around one grid only` | the element holds both grids, or the locator finds several elements | make the selector narrower |
 
@@ -204,7 +203,7 @@ visible AG-Grid-like grids that both have a row 0 (`page.setContent`, no applica
 - a page object's `grid()` follows the grid picked for its window, and "only grid" again fails clearly.
 
 [`GridLibraryContainerTest`](../src/test/java/com/agenticqa/ui/GridLibraryContainerTest.java) builds two grids with
-the **same** columns in `#left` and `#right` (containers in the test-only `src/test/resources/locators/twogridstest.json`)
+the **same** columns in `#left` and `#right` (containers as locator methods of its test page object)
 and checks that:
 
 - each grid is found by its container, whether the locator is the panel around it or the grid element itself;

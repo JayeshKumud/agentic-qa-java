@@ -1,6 +1,7 @@
 package com.agenticqa.ui;
 
 import com.agenticqa.ui.healing.Healer;
+import com.agenticqa.ui.healing.HealingPage;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.WaitForSelectorState;
@@ -18,8 +19,8 @@ import java.util.regex.Pattern;
  * Page object of the Price window, opened with {@code windows.switchToWindow(Window.PRICE_BOOKING)}
  * ({@link WindowNavigator}). Steps talk to this class and never use selectors themselves.
  * <p>
- * The selectors live in {@code src/main/resources/locators/pricepage.json}, not in this class, and elements are
- * looked up by name when they are used ({@code el.get("name")}).
+ * Its locators are written here, one method each, on a self-healing page ({@link HealingPage}); elements that
+ * may rightly be missing, and selectors searched inside a grid cell, never heal.
  * <p>
  * The grid's cells of a column in rows you already have, with {@link GridLibrary#cellIn}: call {@code all()} on
  * the cells, not on the rows (an AG Grid row has a pinned and a scrolling part, and only one holds the column):
@@ -33,9 +34,6 @@ import java.util.regex.Pattern;
  * </pre>
  */
 public class PricePage implements PageComponents {
-
-    /** Name of the locator file, locators/pricepage.json. */
-    public static final String LOCATORS = "pricepage";
 
     /**
      * The browser page title (the tab) of the Price window: the text of the option that opens it
@@ -55,8 +53,21 @@ public class PricePage implements PageComponents {
     /** What separates the two sides of a {@value #SPLIT_HEADER} range, as in "10->20". */
     public static final String RANGE = "->";
 
+    /** Selection divs, searched inside a grid cell (never healed): a div right inside the cell. */
+    public static final Map<String, String> SELECTION_DIVS = Map.of(
+            "TEST1", ":scope > div[class*='model1']",
+            "TEST2", ":scope > div[class*='model2']");
+
+    /** The TEST1 marker, a div anywhere in a Price cell whose class contains TEST1 (never healed). */
+    public static final String TEST1_MARKER = "div[class*='TEST1']";
+
+    /** The window; its locators heal. */
     private final Page page;
-    private final PageElements el;
+
+    /** The same window; its locators never heal. */
+    private final Page plainPage;
+
+    private final Healer healer;
 
     /**
      * Wraps the Price window.
@@ -65,25 +76,64 @@ public class PricePage implements PageComponents {
      * @param healer this scenario's healer
      */
     public PricePage(Page page, Healer healer) {
-        this.page = page;
-        this.el = new PageElements(page, healer, LOCATORS);
+        this.page = HealingPage.of(page, healer, "PricePage");
+        this.plainPage = HealingPage.plain(page);
+        this.healer = healer;
     }
 
-    /** @return the title of the Price window */
     @Override
-    public String getTitle() {
-        return page.title();
+    public Page window() {
+        return plainPage;
     }
 
-    /** @return this page's elements, used by the shared actions of {@link PageComponents} such as selectDropdownOption */
     @Override
-    public PageElements elements() {
-        return el;
+    public Healer healer() {
+        return healer;
     }
 
-    /** @return the Playwright page of the Price window, for anything this page object does not offer yet */
+    /** @return the Playwright page of the Price window (plain), for anything this page object does not offer yet */
     public Page page() {
-        return page;
+        return plainPage;
+    }
+
+    /** @return the filter button */
+    public Locator filterButton() {
+        return page.getByTestId("filter");
+    }
+
+    /** @return the Search Data button */
+    public Locator searchDataButton() {
+        return page.locator("button[type='button'][data-testid='search']:has(div:text-is('Search Data'))");
+    }
+
+    /**
+     * The input of a TEST dropdown, by its label.
+     *
+     * @param label the dropdown's label, for example "TEST1" (bookings) or "TEST2" (days)
+     * @return the input
+     */
+    public Locator dropdownInput(String label) {
+        return page.locator("div.dropdownk2-container:has(p:text-is('" + label + "')) input[data-testid='dropdownk2-input']");
+    }
+
+    /** @return the option list of the open TEST1/TEST2 dropdown; only there while open, so never healed */
+    public Locator dropdownList() {
+        return plainPage.locator("ul.dropdownK5");
+    }
+
+    /**
+     * An option of the open TEST1/TEST2 dropdown: the li whose p shows its text.
+     *
+     * @param option its text, exactly as shown
+     * @return the option
+     */
+    public Locator dropdownOption(String option) {
+        return page.locator("ul.dropdownK5 li:has(p:text-is('" + option + "'))");
+    }
+
+    /** @return the grid rows (a header row has role=row too); never healed */
+    public Locator rows() {
+        return plainPage.locator("div[role='row']");
     }
 
     /**
@@ -92,12 +142,12 @@ public class PricePage implements PageComponents {
      * @return this page
      */
     public PricePage openFilter() {
-        el.get("filterButton").click();
+        filterButton().click();
         return this;
     }
 
     /**
-     * Selects bookings in the TEST1 dropdown (test1Input): opens it and clicks each option, the li whose p shows
+     * Selects bookings in the TEST1 dropdown ({@link #dropdownInput}): opens it and clicks each option, the li whose p shows
      * that text: {@code pricePage.selectBookings("Booking A", "Booking B")}. The list is left open; close it with
      * {@link #closeDropdown()}, or use {@link #applySearchs}.
      *
@@ -105,19 +155,19 @@ public class PricePage implements PageComponents {
      * @return this page
      */
     public PricePage selectBookings(String... bookings) {
-        selectFromDropdown("test1Input", bookings);
+        selectFromDropdown(dropdownInput("TEST1"), bookings);
         return this;
     }
 
     /**
-     * Selects days in the TEST2 dropdown (test2Input), like {@link #selectBookings}:
+     * Selects days in the TEST2 dropdown, like {@link #selectBookings}:
      * {@code pricePage.selectDays("Monday", "Friday")}.
      *
      * @param days the option texts, exactly as shown
      * @return this page
      */
     public PricePage selectDays(String... days) {
-        selectFromDropdown("test2Input", days);
+        selectFromDropdown(dropdownInput("TEST2"), days);
         return this;
     }
 
@@ -145,7 +195,7 @@ public class PricePage implements PageComponents {
      */
     public PricePage closeDropdown() {
         page.keyboard().press("Escape");
-        el.get("dropdownList").waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.HIDDEN));
+        dropdownList().waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.HIDDEN));
         return this;
     }
 
@@ -154,11 +204,11 @@ public class PricePage implements PageComponents {
      * Opens a dropdown by clicking its input, then clicks each option. Before every option it checks that the list
      * is open, and opens it again if a click closed it (some dropdowns close after each choice).
      */
-    private void selectFromDropdown(String input, String... options) {
-        el.get(input).click();
+    private void selectFromDropdown(Locator input, String... options) {
+        input.click();
         for (String option : options) {
-            if (!el.get("dropdownList").isVisible()) el.get(input).click();
-            el.get("dropdownListItem", "OPTION", option).click();   // waits for the list and the option
+            if (!dropdownList().isVisible()) input.click();
+            dropdownOption(option).click();   // waits for the list and the option
         }
     }
 
@@ -169,7 +219,7 @@ public class PricePage implements PageComponents {
      * @return the number of rows, a header row included if the grid marks it role=row
      */
     public int rowCount() {
-        Locator rows = el.get("rows");
+        Locator rows = rows();
         rows.first().waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.VISIBLE));
         return rows.count();
     }
@@ -193,7 +243,7 @@ public class PricePage implements PageComponents {
     /**
      * Checks that the cell of column {@code targetHeader} in every Price grid row matching {@code match} holds the
      * div of a selection: for TEST1 the cell's div whose class contains model1, for TEST2 the one whose class
-     * contains model2 (locators test1Div and test2Div in pricepage.json):
+     * contains model2 ({@link #SELECTION_DIVS}):
      * {@code pricePage.verifySelectionShown(Map.of("Booking", "Booking A", "Splited", "10"), "TEST1", "Price")}.
      * <p>
      * The {@value #SPLIT_HEADER} column shows ranges such as "10->20": a single value ("10" or "20") matches a row
@@ -207,12 +257,10 @@ public class PricePage implements PageComponents {
      * @throws IllegalArgumentException if the selection is not TEST1 or TEST2
      */
     public PricePage verifySelectionShown(Map<String, String> match, String selection, String targetHeader) {
-        String divLocator = switch (selection.trim().toUpperCase(Locale.ROOT)) {
-            case "TEST1" -> "test1Div";
-            case "TEST2" -> "test2Div";
-            default -> throw new IllegalArgumentException(
-                    "Selection must be TEST1 or TEST2, not '" + selection + "'");
-        };
+        String divLocator = SELECTION_DIVS.get(selection.trim().toUpperCase(Locale.ROOT));
+        if (divLocator == null) {
+            throw new IllegalArgumentException("Selection must be TEST1 or TEST2, not '" + selection + "'");
+        }
         GridLibrary grid = grid().waitUntilLoaded();
         String split = match.get(SPLIT_HEADER);
         List<Locator> cells = new ArrayList<>();
@@ -238,7 +286,7 @@ public class PricePage implements PageComponents {
         Assert.assertFalse(cells.isEmpty(),
                 "a '" + targetHeader + "' cell in the Price grid rows matching " + match);
         for (Locator cell : cells) {
-            CommonActions.assertVisible(el.within(cell, divLocator),
+            CommonActions.assertVisible(cell.locator(divLocator),
                     "the " + selection + " div in the '" + targetHeader + "' cell of the Price grid rows matching "
                             + match);
         }
@@ -248,7 +296,7 @@ public class PricePage implements PageComponents {
     /**
      * The cells of column {@code targetHeader} in the Price grid rows that match {@code match} and are TEST1 rows.
      * It matches first, then filters: of the rows showing every value of {@code match}, it keeps those whose
-     * {@value #MARKER_HEADER} cell holds a div whose class contains TEST1 (locator test1Marker in pricepage.json):
+     * {@value #MARKER_HEADER} cell holds a div whose class contains TEST1 ({@link #TEST1_MARKER}):
      * {@code pricePage.test1Cells(Map.of("Booking", "Booking A"), "Status")}.
      *
      * @param match        column header text to the value that column must show
@@ -265,7 +313,7 @@ public class PricePage implements PageComponents {
                 + "' cells in the Price grid rows matching " + match + " (one of each per row)");
         List<Locator> test1 = new ArrayList<>();
         for (int i = 0; i < targetCells.size(); i++) {
-            if (el.within(markerCells.get(i), "test1Marker").count() > 0) {
+            if (markerCells.get(i).locator(TEST1_MARKER).count() > 0) {
                 test1.add(targetCells.get(i));
             }
         }
@@ -407,8 +455,8 @@ public class PricePage implements PageComponents {
 
     /**
      * Checks that the Price window is shown and ready: its browser page title is {@link #PAGE_TITLE} and its Search
-     * Data button is visible. {@link WindowNavigator} calls it when it opens the Price window, so the next step
-     * only runs once the window's controls are there.
+     * Data button is visible, then the window has finished loading. {@link WindowNavigator} calls it when it opens
+     * the Price window, so the next step only runs once the window's controls are there.
      *
      * @return this page
      * @throws AssertionError if the title or the Search Data button is not shown within ui.waits.assertionMs
@@ -416,7 +464,8 @@ public class PricePage implements PageComponents {
     @Override
     public PricePage verifyDisplayed() {
         CommonActions.assertTitle(page, PAGE_TITLE);
-        CommonActions.assertVisible(el.get("searchDataButton"), "the Price window's Search Data button");
+        CommonActions.assertVisible(searchDataButton(), "the Price window's Search Data button");
+        shared().waitUntilReady();
         return this;
     }
 
@@ -426,7 +475,7 @@ public class PricePage implements PageComponents {
      * @return this page
      */
     public PricePage maximize() {
-        BrowserWindow.maximize(page);
+        BrowserWindow.maximize(plainPage);
         return this;
     }
 
@@ -436,7 +485,7 @@ public class PricePage implements PageComponents {
      * @return this page
      */
     public PricePage resize() {
-        BrowserWindow.resize(page);
+        BrowserWindow.resize(plainPage);
         return this;
     }
 }

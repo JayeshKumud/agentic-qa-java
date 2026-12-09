@@ -4,11 +4,14 @@ import com.agenticqa.api.ApiFactory;
 import com.agenticqa.apis.EnergyProfileCalculatorApi;
 import com.agenticqa.apis.UnitManagerApi;
 import com.agenticqa.core.TestSession;
+import com.agenticqa.reporting.HealingReportPlugin;
 import com.agenticqa.reporting.TestExecutionResult;
 import com.agenticqa.steps.Keys;
 import com.agenticqa.ui.WindowNavigator;
 import com.agenticqa.ui.healing.ElementLookup;
 import com.agenticqa.ui.healing.HealEvent;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.microsoft.playwright.Page;
 import com.aventstack.extentreports.cucumber.adapter.ExtentCucumberAdapter;
 import io.cucumber.java.After;
@@ -62,6 +65,8 @@ import java.util.stream.Collectors;
  */
 public class TestInitializeHooks {
     private static final Logger logger = LoggerFactory.getLogger(TestInitializeHooks.class);
+    private static final ObjectMapper HEALS_JSON =
+            new ObjectMapper();
 
     /** Result of every scenario of the run, by test id; written by {@code JsonReporter}. Scenarios run in parallel. */
     public static final Map<String, TestExecutionResult> testExecutionMap =
@@ -213,8 +218,14 @@ public class TestInitializeHooks {
         List<HealEvent> heals = session.healEvents();
         if (!heals.isEmpty()) {
             String text = heals.stream().map(HealEvent::summary).collect(Collectors.joining(System.lineSeparator()));
-            scenario.attach("Locators healed - update the locator file (src/main/resources/locators):"
+            scenario.attach("Locators healed - update the page object line or locator file named in each:"
                     + System.lineSeparator() + text, "text/plain", "self-healing");
+            try {
+                // read by HealingReportPlugin for the healing report (target/healing/healing-report.html)
+                scenario.attach(HEALS_JSON.writeValueAsString(heals), "application/json", HealingReportPlugin.ATTACHMENT);
+            } catch (JsonProcessingException e) {
+                logger.warn("Cannot attach the heals as JSON: {}", e.getMessage());
+            }
         }
         if (scenario.isFailed() && session.hasPage()) {
             try {

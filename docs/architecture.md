@@ -45,7 +45,7 @@ flowchart TB
         AF["ApiFactory · Api"]
         subgraph UI["ui"]
             PO["CustomersPage"]
-            LR["PageElements<br/>LocatorRepository"]
+            LR["HealingPage · HealingLocator<br/>PageElements · LocatorRepository (grid)"]
             SL["SmartLocator"]
             HE["Healer · HealingScorer<br/>FingerprintStore"]
         end
@@ -55,8 +55,8 @@ flowchart TB
     subgraph Ext["Outside the JVM"]
         PW["Playwright<br/>browser"]
         APP["Application under test<br/>(sample-target-app :8000)"]
-        FILES["config/common.properties + config/env/*.properties<br/>· locators/*.json"]
-        FP["healing/fingerprints.json"]
+        FILES["config/common.properties + config/env/*.properties<br/>· locators/grid.json"]
+        FP["healing/fingerprints.ENV.json"]
         OUT["target/reports · traces · healing"]
     end
 
@@ -124,8 +124,13 @@ classDiagram
         +get(key)$ String
     }
     class CustomersPage
-    class PageElements {
-        +get(name) Locator
+    class HealingPage {
+        +of(page, healer, owner)$ Page
+        +plain(page)$ Page
+    }
+    class HealingLocator {
+        +plain(locator)$ Locator
+        +resolved(locator)$ Locator
     }
     class SmartLocator {
         key, description, selector
@@ -134,9 +139,10 @@ classDiagram
     class Healer
     ApiFactory --> CustomerApi : creates once
     CustomerApi --> Settings : base URL
-    CustomersPage --> PageElements
-    PageElements --> SmartLocator : heal true
-    SmartLocator --> Healer : resolve()
+    CustomersPage --> HealingPage : locators
+    HealingPage --> HealingLocator : locator(), getBy*()
+    HealingLocator --> Healer : resolve() before each action
+    SmartLocator --> Healer : resolve() (grid.json)
     TestSession --> Healer : creates lazily
 ```
 
@@ -293,7 +299,7 @@ doesn't cancel the other. A newer push to the same branch cancels the run that i
 | Test a new endpoint | A method on the service's API class in `apis/`, then a step that calls it |
 | Talk to a new microservice | An API class in `apis/` (base URL from `Settings.getBaseUrl()`) and its models in `apis/model/` |
 | Add API steps | A step class using `ApiFactory.getApi(XxxApi.class)`, storing results in the `TestSession` |
-| Test a new page | Add `locators/<page>.json`, a page object using `PageElements`, plus a step class |
+| Test a new page | Add a page object with its locators as methods on a `HealingPage` (docs/locators.md), plus a step class |
 | Share data between step classes | Add a `DataKey` in `steps/Keys.java` and use `session.put` / `get` |
 | Add an environment | Add `config/env/<name>.properties` (copy `test.properties`) and run with `-Denv=<name>` |
 | Retry more or fewer scenarios | `retry.count` / `retry.tags` in the env file, or `-Dretry.count` / `-Dretry.tags` |

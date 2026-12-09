@@ -62,6 +62,7 @@ import java.util.List;
                 "html:target/reports/cucumber.html",
                 "json:target/reports/cucumber.json",
                 "com.agenticqa.reporting.RunSummaryPlugin:target/reports/run-summary.html",
+                "com.agenticqa.reporting.HealingReportPlugin:target/healing",
                 "io.qameta.allure.cucumber7jvm.AllureCucumber7Jvm",
                 "com.aventstack.extentreports.cucumber.adapter.ExtentCucumberAdapter:"},
         monochrome = true)

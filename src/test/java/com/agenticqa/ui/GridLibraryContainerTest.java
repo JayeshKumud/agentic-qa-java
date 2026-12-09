@@ -2,8 +2,10 @@ package com.agenticqa.ui;
 
 import com.agenticqa.core.TestSession;
 import com.agenticqa.ui.healing.Healer;
+import com.agenticqa.ui.healing.HealingPage;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserType;
+import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import org.testng.annotations.AfterClass;
@@ -20,7 +22,7 @@ import static org.testng.Assert.expectThrows;
 
 /**
  * GridLibrary on a page with two grids that show the same columns, so no column tells them apart: each grid is
- * picked by the element it is in (a locator of the page, {@code locators/twogridstest.json} in the test resources).
+ * picked by the element it is in (a locator method of the page object).
  * No application needed.
  */
 public class GridLibraryContainerTest {
@@ -40,24 +42,46 @@ public class GridLibraryContainerTest {
     private Healer healer;
     private TwoGridsPage twoGrids;
 
-    /** A page object over the test page, with the containers in locators/twogridstest.json. */
+    /** A page object over the test page, with the grids' containers as locator methods. */
     public static final class TwoGridsPage implements PageComponents {
         private final Page page;
-        private final PageElements el;
+        private final Page plainPage;
+        private final Healer healer;
 
         public TwoGridsPage(Page page, Healer healer) {
-            this.page = page;
-            this.el = new PageElements(page, healer, "twogridstest");
+            this.page = HealingPage.of(page, healer, "TwoGridsPage");
+            this.plainPage = HealingPage.plain(page);
+            this.healer = healer;
+        }
+
+        /** @return the panel around the left grid */
+        public Locator leftGrid() {
+            return plainPage.locator("#left");
+        }
+
+        /** @return the right grid element itself */
+        public Locator rightGrid() {
+            return plainPage.locator("#right .ag-root-wrapper");
+        }
+
+        /** @return an element that holds both grids */
+        public Locator bothPanels() {
+            return plainPage.locator("body");
+        }
+
+        /** @return a panel without a grid (a healing locator: gridIn must unwrap it) */
+        public Locator noGrid() {
+            return page.locator("#empty");
         }
 
         @Override
-        public String getTitle() {
-            return page.title();
+        public Page window() {
+            return plainPage;
         }
 
         @Override
-        public PageElements elements() {
-            return el;
+        public Healer healer() {
+            return healer;
         }
     }
 

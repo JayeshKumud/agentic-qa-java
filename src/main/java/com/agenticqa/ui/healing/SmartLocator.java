@@ -24,7 +24,7 @@ public final class SmartLocator {
      *
      * @param page        the page it lives on
      * @param healer      this scenario's healer
-     * @param key         stable unique key, for example "customers.searchInput"; it names the stored fingerprint
+     * @param key         stable unique key, for example "grid.root"; it names the stored fingerprint
      * @param description readable name used in logs and reports, for example "search input"
      * @param selector    the selector to try first
      */

@@ -196,6 +196,17 @@ public class TestSession {
     }
 
     /**
+     * The page object of a type, if this scenario has one already; never creates one.
+     *
+     * @param type the page class
+     * @param <T>  the page type
+     * @return the page object, or null
+     */
+    public synchronized <T extends PageComponents> T knownPageComponent(Class<T> type) {
+        return type.cast(pageComponents.get(type));
+    }
+
+    /**
      * Makes {@code grid()} of every page object on this window the grid with this column, for windows with several
      * grids (the step "I use the grid with column ..."). The choice belongs to the window: other windows keep
      * theirs, and it ends with the scenario.

@@ -36,8 +36,10 @@ scenarios. One scenario can call several REST services, drive a real browser and
   (`CustomerApi.postCustomer(customer)` returns the `Response`). `ApiFactory.getApi(CustomerApi.class)` creates
   each API class once and hands out the same instance. Request and response bodies are model classes
   (`apis/model/Customer`). See [docs/api.md](docs/api.md).
-- **Locators in JSON.** Page objects hold no selectors. They look elements up by name in
-  `locators/<page>.json`. See [docs/locators.md](docs/locators.md).
+- **Locators in page objects.** Page objects write their locators in Java with Playwright's own methods, one
+  method per element, on a self-healing page; no locator file. Every page waits until it has finished loading
+  (`shared().waitUntilReady()`). See [docs/locators.md](docs/locators.md) and
+  [docs/page-components.md](docs/page-components.md).
 - **Self-healing locators.** When a selector stops matching (for example, an id is renamed), the framework
   finds the element from a stored fingerprint, keeps the test running and reports the heal so someone
   updates the page object. See [docs/healing.md](docs/healing.md).
@@ -55,7 +57,7 @@ The architecture and the flow of a test run are described in [docs/architecture.
 ```
 agentic-qa-java/
 ├── pom.xml                              dependencies, Surefire config, -Denv / -Dthreads defaults
-├── healing/fingerprints.json            healing baseline (kept in git)
+├── healing/fingerprints.<env>.json      healing baseline per environment (kept in git)
 ├── docs/                                architecture, running, API classes, locators, healing, reporting
 ├── .github/
 │   ├── workflows/tests.yml              CI: starts the sample app, runs the api and ui suites
@@ -65,12 +67,12 @@ agentic-qa-java/
     │   ├── config/                      EnvConfig (loads the properties), Settings (static getters)
     │   ├── core/                        TestSession, BrowserPool, DataKey, Variables, UniqueData
     │   ├── api/                         Api (marker interface), ApiFactory
-    │   └── ui/                          CustomersPage (page object), LocatorRepository, PageElements
-    │       └── healing/                 SmartLocator, Healer, HealingScorer, Fingerprint(Store), HealEvent
+    │   └── ui/                          page objects, SharedElements, GridLibrary, LocatorRepository, PageElements
+    │       └── healing/                 HealingPage, HealingLocator, Healer, HealingScorer, Fingerprint(Store), HealEvent
     ├── main/resources/
     │   ├── config/common.properties     shared: browser, waits, execution, cleanup, healing, retry
     │   ├── config/env/                  per environment: UI URL and service base URLs (dev, test, uat, ci)
-    │   └── locators/                    locators, one JSON file per page
+    │   └── locators/                    grid.json: the data grid's locators (page objects keep theirs in Java)
     ├── test/java/com/agenticqa/
     │   ├── runner/                      TestRunner (Cucumber + TestNG, parallel), ScenarioRetry
     │   ├── hooks/TestInitializeHooks.java             @Before / @After around every scenario
@@ -223,17 +225,16 @@ Steps get it with `ApiFactory.getApi(OrderApi.class)`. Request and response bodi
 
 ### 3. A new page
 
-1. Put its locators in `src/main/resources/locators/<page>.json`:
-   ```json
-   { "searchInput": { "selector": "#search-input", "description": "search input" },
-     "rows":        { "selector": "#customers-table tr.customer-row", "heal": false } }
+1. Create a page object in `src/main/java/com/agenticqa/ui/` that implements `PageComponents`, with one method
+   per element on a self-healing page:
+   ```java
+   public Locator searchInput() { return page.locator("#search-input"); }                       // heals
+   public Locator rows()        { return plainPage.locator("#customers-table tr.customer-row"); } // never heals
    ```
-   Elements heal by default. Use `"heal": false` for elements that can legitimately be missing (result rows,
-   empty states).
-2. Create a page object in `src/main/java/com/agenticqa/ui/` with `new PageElements(page, healer, "<page>")` and
-   use elements by name: `el.get("searchInput").fill(text)`. Steps call page object methods and never use
-   selectors themselves. See [docs/locators.md](docs/locators.md).
-3. Commit `healing/fingerprints.json` after the first green run, because it is the baseline healing compares against.
+   Use `plainPage` for elements that can legitimately be missing (result rows, empty states). End its
+   `verifyDisplayed()` with `shared().waitUntilReady()`.
+2. Steps call page object methods and never use selectors themselves. See [docs/locators.md](docs/locators.md).
+3. Commit `healing/fingerprints.<env>.json` after the first green local run, because it is the baseline healing compares against. Pipeline runs never write it; see [docs/healing.md](docs/healing.md).
 
 ### 4. New step definitions
 
@@ -292,8 +293,10 @@ To add a suite, add its tag to `matrix.suite`.
 | [docs/keys.md](docs/keys.md) | Sharing data with `Keys`: why, the keys there are, `of` / `listOf` / `mapOf`, use in steps and other classes |
 | [docs/mq.md](docs/mq.md) | ActiveMQ steps and `MqUtil`: settings, browse vs read, send/read/check steps, selectors, `Keys.MQ_MESSAGE` |
 | [docs/multiple-grids.md](docs/multiple-grids.md) | Several grids on one page: `I use the grid with column "..."`, `I use the grid in "..."`, `grid("column")`, `gridIn("container")`, `root()`, how long a choice lasts, errors, limits |
+| [docs/grid-checks.md](docs/grid-checks.md) | Grid header checks: columns shown and resized, header filters ((Select All), search, tree lists), sorting by number, date, time, text or natural order |
+| [docs/windows.md](docs/windows.md) | Windows: `current`, `switchToWindow`, `open`, `switchTo`, `window`, `makeCurrent`, `GenericPage` |
 | [docs/base-unique.md](docs/base-unique.md) | Base uniques: `TestSession.put(Keys.BASE_UNIQUE, ...)` compared with the old static ThreadLocal `setBaseUniqueMap` |
 | [docs/page-components.md](docs/page-components.md) | Page objects per scenario: `TestSession.pageComponent` line by line, why a `Supplier`, `type.cast`, `synchronized`, and where the pages end |
-| [docs/locators.md](docs/locators.md) | Locators in JSON files and how page objects use them |
-| [docs/healing.md](docs/healing.md) | How self-healing locators and fingerprints work |
+| [docs/locators.md](docs/locators.md) | Locators written in page objects, and the grid's locator file |
+| [docs/healing.md](docs/healing.md) | How self-healing locators and fingerprints work: one baseline per environment, code suggestions, the healing report |
 | [docs/reporting.md](docs/reporting.md) | Every report (run summary, Allure, Extent, Cucumber), attachment and CI artifact |

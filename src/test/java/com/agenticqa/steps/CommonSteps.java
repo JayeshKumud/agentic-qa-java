@@ -2,7 +2,7 @@ package com.agenticqa.steps;
 
 import com.agenticqa.ui.CommonActions;
 import com.agenticqa.ui.HomePage;
-import com.agenticqa.ui.PageElements;
+import com.agenticqa.ui.PageComponents;
 import com.agenticqa.ui.Window;
 import com.agenticqa.ui.WindowNavigator;
 import io.cucumber.java.en.When;
@@ -31,8 +31,8 @@ public class CommonSteps {
      */
     @When("I open help")
     public void openHelp() {
-        PageElements current = windows.current().elements();
-        CommonActions.openHelp(current.page(), current.healer());
+        PageComponents current = windows.current();
+        CommonActions.openHelp(current.window(), current.healer());
     }
 
     /**
@@ -48,7 +48,7 @@ public class CommonSteps {
     /** Clicks the keyboard shortcuts button of the current window: {@code When I open the keyboard shortcuts}. */
     @When("I open the keyboard shortcuts")
     public void openKeyboardShortcuts() {
-        PageElements current = windows.current().elements();
-        CommonActions.openKeyboardShortcuts(current.page(), current.healer());
+        PageComponents current = windows.current();
+        CommonActions.openKeyboardShortcuts(current.window(), current.healer());
     }
 }

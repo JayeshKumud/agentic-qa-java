@@ -2,6 +2,7 @@ package com.agenticqa.ui;
 
 import com.agenticqa.config.Settings;
 import com.agenticqa.ui.healing.Healer;
+import com.agenticqa.ui.healing.HealingPage;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.PlaywrightException;
@@ -15,7 +16,7 @@ import org.testng.Assert;
  * Page help = CommonActions.openHelp(session.page(), session.healer());  // opens help in a new page
  * CommonActions.openKeyboardShortcuts(pricePage.page(), session.healer()); // Price window
  * </pre>
- * Their locators live once in {@code locators/common.json}. Lookups go through the scenario's healer like every
+ * Their locators live once in {@link SharedElements}. Lookups go through the scenario's healer like every
  * other element, so a button that is not found is listed in the failure report with its selector.
  */
 public final class CommonActions {
@@ -23,7 +24,7 @@ public final class CommonActions {
     private CommonActions() {}
 
     /**
-     * Clicks the help button (helpButton in locators/common.json), which opens help in a new browser page, and
+     * Clicks the help button ({@link SharedElements#helpButton()}), which opens help in a new browser page, and
      * waits until that page has loaded.
      *
      * @param page   the window to click it in
@@ -31,13 +32,13 @@ public final class CommonActions {
      * @return the help page; the window it was opened from stays as it was
      */
     public static Page openHelp(Page page, Healer healer) {
-        Page help = page.waitForPopup(() -> new SharedElements(page, healer).helpButton().click());
+        Page help = HealingPage.plain(page).waitForPopup(() -> new SharedElements(page, healer).helpButton().click());
         help.waitForLoadState();
         return help;
     }
 
     /**
-     * Clicks the keyboard shortcuts button (keyboardShortcutsButton in locators/common.json).
+     * Clicks the keyboard shortcuts button ({@link SharedElements#keyboardShortcutsButton()}).
      *
      * @param page   the window to click it in
      * @param healer this scenario's healer ({@code session.healer()})
@@ -57,7 +58,7 @@ public final class CommonActions {
      */
     public static LoginPage logout(HomePage home) {
         home.shared().logoutButton().click();
-        return new LoginPage(home.window(), home.elements().healer()).verifyDisplayed();
+        return new LoginPage(home.window(), home.healer()).verifyDisplayed();
     }
 
     /**

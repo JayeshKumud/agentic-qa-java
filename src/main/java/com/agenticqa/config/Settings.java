@@ -144,8 +144,34 @@ public final class Settings {
     public static boolean isHealingEnabled()    { return getBoolean("healing.enabled", true); }
     public static int getProbeTimeoutMs()       { return getInt("healing.probeTimeoutMs", 2000); }
     public static double getMinScore()          { return getDouble("healing.minScore", 0.6); }
-    public static String getFingerprintsFile()  { return get("healing.fingerprintsFile", "healing/fingerprints.json"); }
     public static String getHealingReportFile() { return get("healing.reportFile", "target/healing/heals.jsonl"); }
+
+    /** The folder of the healing report, the heals file and the updated baseline copy: target/healing. */
+    public static String getHealingReportDir()  { return get("healing.reportDir", "target/healing"); }
+
+    /**
+     * The environment's fingerprint baseline, healing/fingerprints.&lt;env&gt;.json (keep it in git); one per
+     * environment, because each environment's app may differ. {@code healing.fingerprintsFile} overrides it.
+     */
+    public static String getFingerprintsFile() {
+        String file = get("healing.fingerprintsFile");
+        return file != null && !file.isBlank() ? file : "healing/fingerprints." + getEnvironment() + ".json";
+    }
+
+    /**
+     * Whether this run writes the baseline: local runs do; a pipeline's (the CI environment variable is set, as
+     * every pipeline sets it) does not, and writes target/healing/fingerprints.&lt;env&gt;.updated.json instead, to
+     * be accepted on purpose ({@code AcceptFingerprints}). {@code healing.updateBaseline} overrides it.
+     */
+    public static boolean isUpdateBaseline() {
+        return getBoolean("healing.updateBaseline", !inPipeline(System.getenv("CI")));
+    }
+
+    /** True if the CI variable is set and not "false" or "0". */
+    static boolean inPipeline(String ci) {
+        String value = ci == null ? "" : ci.trim().toLowerCase(java.util.Locale.ROOT);
+        return !value.isEmpty() && !value.equals("false") && !value.equals("0");
+    }
 
     // ------------------------------------------------------------------ retry
 

@@ -1,6 +1,7 @@
 package com.agenticqa.ui;
 
 import com.agenticqa.ui.healing.Healer;
+import com.agenticqa.ui.healing.HealingPage;
 import com.microsoft.playwright.Page;
 
 /**
@@ -8,18 +9,20 @@ import com.microsoft.playwright.Page;
  * Booking window itself (no new browser window); {@link WindowNavigator} handles that. Open it with
  * {@code windows.switchToWindow(Window.UNIQUE_WINDOW)}, then use {@code pages.unique()}.
  * <p>
- * Its selectors live in {@code src/main/resources/locators/uniquepage.json}.
+ * Its locators are written here, on a self-healing page ({@link HealingPage}).
  */
 public class UniquePage implements PageComponents {
-
-    /** Name of the locator file, locators/uniquepage.json. */
-    public static final String LOCATORS = "uniquepage";
 
     /** The window's title, which is also its dropdown option. */
     public static final String PAGE_TITLE = Window.UNIQUE_WINDOW.text();
 
+    /** The window; its locators heal. */
     private final Page page;
-    private final PageElements el;
+
+    /** The same window; its locators never heal. */
+    private final Page plainPage;
+
+    private final Healer healer;
 
     /**
      * Wraps the Unique window.
@@ -28,31 +31,31 @@ public class UniquePage implements PageComponents {
      * @param healer this scenario's healer
      */
     public UniquePage(Page page, Healer healer) {
-        this.page = page;
-        this.el = new PageElements(page, healer, LOCATORS);
+        this.page = HealingPage.of(page, healer, "UniquePage");
+        this.plainPage = HealingPage.plain(page);
+        this.healer = healer;
     }
 
-    /** @return the title of the browser page */
     @Override
-    public String getTitle() {
-        return page.title();
+    public Page window() {
+        return plainPage;
     }
 
-    /** @return this page's elements, used by the shared actions of {@link PageComponents} */
     @Override
-    public PageElements elements() {
-        return el;
+    public Healer healer() {
+        return healer;
     }
 
     /**
-     * Waits until the Unique window is shown: checks its title. Add a check of an element only this window has
-     * once it is in uniquepage.json.
+     * Waits until the Unique window is shown and ready: checks its title, then waits until the window has finished
+     * loading. Add a check of an element only this window has, before the wait, once it has a locator here.
      *
      * @return this page
      */
     @Override
     public UniquePage verifyDisplayed() {
         CommonActions.assertTitle(page, PAGE_TITLE);
+        shared().waitUntilReady();
         return this;
     }
 }

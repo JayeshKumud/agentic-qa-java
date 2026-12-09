@@ -18,7 +18,7 @@ import java.util.List;
 
 import static com.agenticqa.steps.Keys.CUSTOMER;
 import static com.agenticqa.steps.Keys.NAME_TAG;
-import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static com.agenticqa.ui.healing.HealingAssertions.assertThat;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
 
