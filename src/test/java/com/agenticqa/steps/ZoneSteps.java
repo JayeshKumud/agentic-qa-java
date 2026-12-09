@@ -1,7 +1,7 @@
 package com.agenticqa.steps;
 
 import com.agenticqa.core.UniqueData;
-import com.agenticqa.context.ScenarioContext;
+import com.agenticqa.runner.ScenarioContext;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;

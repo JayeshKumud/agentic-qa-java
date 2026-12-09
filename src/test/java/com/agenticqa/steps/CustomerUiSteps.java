@@ -4,7 +4,7 @@ import com.agenticqa.api.ApiFactory;
 import com.agenticqa.apis.CustomerApi;
 import com.agenticqa.apis.model.Customer;
 import com.agenticqa.core.UniqueData;
-import com.agenticqa.context.ScenarioContext;
+import com.agenticqa.runner.ScenarioContext;
 import com.agenticqa.core.TestSession;
 import com.agenticqa.pages.sample.CustomersPage.CustomerRow;
 import com.agenticqa.pages.Pages;

@@ -1,6 +1,6 @@
 package com.agenticqa.steps;
 
-import com.agenticqa.hooks.TestDataSetup;
+import com.agenticqa.runner.hooks.TestDataSetup;
 import io.cucumber.datatable.DataTable;
 import io.cucumber.java.en.Given;
 

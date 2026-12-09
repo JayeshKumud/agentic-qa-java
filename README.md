@@ -76,11 +76,10 @@ agentic-qa-java/
     ├── main/resources/
     │   └── locators/                    grid.json: the data grid's locators (page objects keep theirs in Java)
     ├── test/java/com/agenticqa/
-    │   ├── runner/                      TestRunner (Cucumber + TestNG, parallel), ScenarioRetry
-    │   ├── hooks/TestInitializeHooks.java             @Before / @After around every scenario
+    │   ├── runner/                      TestRunner (Cucumber + TestNG, parallel), ScenarioRetry, ScenarioContext
+    │   │   └── hooks/                   TestInitializeHooks (@Before / @After), DebugInformationCollector, TestDataSetup
     │   ├── apis/                        API classes (CustomerApi, WebserviceAdapterValidationApi), REST Assured
     │   │   └── model/                   request and response models (Customer)
-    │   ├── context/ScenarioContext.java    the data the steps of a scenario share
     │   ├── steps/                       step definitions and cleanup
     │   ├── reporting/                   RunSummaryPlugin (run summary), ReportSetupPlugin (Allure/Extent)
     │   └── core/, api/, ui/, pages/,    unit tests (ApiFactory, TestSession, LocatorRepository,

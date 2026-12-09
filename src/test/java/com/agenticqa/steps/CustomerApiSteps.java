@@ -5,7 +5,7 @@ import com.agenticqa.api.ApiFactory;
 import com.agenticqa.apis.CustomerApi;
 import com.agenticqa.apis.model.Customer;
 import com.agenticqa.core.UniqueData;
-import com.agenticqa.context.ScenarioContext;
+import com.agenticqa.runner.ScenarioContext;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;

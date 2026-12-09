@@ -61,7 +61,7 @@ PicoContainer as its *object factory*, which means PicoContainer creates every g
 `TestRunner` points Cucumber at the glue packages:
 
 ```java
-glue = {"com.agenticqa.steps", "com.agenticqa.hooks"}
+glue = {"com.agenticqa.steps", "com.agenticqa.runner.hooks"}
 ```
 
 Cucumber scans those packages for classes that have step or hook annotations (`@Given`, `@When`, `@Then`,
@@ -234,7 +234,7 @@ the other can read. The framework has two ways to share data.
 
 ### 1. `ScenarioContext` (between step classes)
 
-`src/test/java/com/agenticqa/context/ScenarioContext.java` has one field per shared value, with a getter and a
+`src/test/java/com/agenticqa/runner/ScenarioContext.java` has one field per shared value, with a getter and a
 setter. One step stores a value (`CustomerApiSteps`):
 
 ```java

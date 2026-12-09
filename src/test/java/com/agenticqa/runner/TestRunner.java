@@ -32,7 +32,7 @@ import java.util.List;
  */
 @CucumberOptions(
         features = "src/test/resources/features",
-        glue = {"com.agenticqa.steps", "com.agenticqa.hooks"},
+        glue = {"com.agenticqa.steps", "com.agenticqa.runner.hooks"},
         plugin = {"pretty",
                 "com.agenticqa.reporting.ReportSetupPlugin",
                 "com.agenticqa.reporting.JsonReporter",

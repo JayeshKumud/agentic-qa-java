@@ -1,10 +1,10 @@
-package com.agenticqa.hooks;
+package com.agenticqa.runner.hooks;
 
 import lombok.extern.slf4j.Slf4j;
 import com.agenticqa.api.ApiFactory;
 import com.agenticqa.apis.EnergyProfileCalculatorApi;
 import com.agenticqa.apis.UnitManagerApi;
-import com.agenticqa.context.ScenarioContext;
+import com.agenticqa.runner.ScenarioContext;
 import com.agenticqa.core.TestSession;
 import com.agenticqa.reporting.HealingReportPlugin;
 import com.agenticqa.reporting.TestExecutionResult;

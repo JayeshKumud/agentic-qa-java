@@ -1,7 +1,7 @@
 package com.agenticqa.reporting;
 
 import lombok.extern.slf4j.Slf4j;
-import com.agenticqa.hooks.TestInitializeHooks;
+import com.agenticqa.runner.hooks.TestInitializeHooks;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.ArrayNode;

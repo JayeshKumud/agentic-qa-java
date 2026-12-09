@@ -1,7 +1,7 @@
 package com.agenticqa.helpers;
 
 import com.agenticqa.apis.model.Unique;
-import com.agenticqa.context.ScenarioContext;
+import com.agenticqa.runner.ScenarioContext;
 import com.agenticqa.core.TestSession;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.Test;

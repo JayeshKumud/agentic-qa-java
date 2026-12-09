@@ -1,7 +1,7 @@
-package com.agenticqa.hooks;
+package com.agenticqa.runner.hooks;
 
 import com.agenticqa.Config;
-import com.agenticqa.context.ScenarioContext;
+import com.agenticqa.runner.ScenarioContext;
 import io.cucumber.datatable.DataTable;
 
 import java.nio.file.Files;

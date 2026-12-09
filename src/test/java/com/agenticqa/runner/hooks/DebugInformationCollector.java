@@ -1,7 +1,7 @@
-package com.agenticqa.hooks;
+package com.agenticqa.runner.hooks;
 
 import lombok.extern.slf4j.Slf4j;
-import com.agenticqa.context.ScenarioContext;
+import com.agenticqa.runner.ScenarioContext;
 import com.agenticqa.core.TestSession;
 import com.microsoft.playwright.Page;
 import io.qameta.allure.Allure;

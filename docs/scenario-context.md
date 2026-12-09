@@ -1,7 +1,7 @@
 # Sharing data between steps: `ScenarioContext`
 
 The data the steps of one scenario share is in
-[`ScenarioContext`](../src/test/java/com/agenticqa/context/ScenarioContext.java): one field per value, with a
+[`ScenarioContext`](../src/test/java/com/agenticqa/runner/ScenarioContext.java): one field per value, with a
 getter and a setter. One step sets a value, a later step in any step class reads it.
 
 ```java

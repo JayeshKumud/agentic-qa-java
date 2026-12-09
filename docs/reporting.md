@@ -87,7 +87,7 @@ Each close step is wrapped separately, so a cleanup error can never hide the rea
 
 To open a trace: `npx playwright show-trace "<path>"`, or drag the zip onto <https://trace.playwright.dev>.
 
-### The hooks ([`TestInitializeHooks`](../src/test/java/com/agenticqa/hooks/TestInitializeHooks.java))
+### The hooks ([`TestInitializeHooks`](../src/test/java/com/agenticqa/runner/hooks/TestInitializeHooks.java))
 
 Adapted from the existing framework's `TestInitializeHooks`. `@Before` hooks run lowest order first, `@After`
 hooks highest order first:

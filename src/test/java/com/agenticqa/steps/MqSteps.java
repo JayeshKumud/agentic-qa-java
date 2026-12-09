@@ -2,7 +2,7 @@ package com.agenticqa.steps;
 
 import lombok.extern.slf4j.Slf4j;
 import com.agenticqa.Config;
-import com.agenticqa.context.ScenarioContext;
+import com.agenticqa.runner.ScenarioContext;
 import com.agenticqa.mq.MqMessage;
 import com.agenticqa.mq.MqUtil;
 import io.cucumber.java.After;

@@ -81,11 +81,11 @@ flowchart TB
 |---|---|---|
 | Specification | `features/` | What is tested, in Gherkin |
 | Runner | `runner.TestRunner` | Finds the features, wires glue and plugins, runs scenarios in parallel through a TestNG `DataProvider` |
-| TestInitializeHooks | `hooks.TestInitializeHooks` | Names the session and binds it to the thread before each scenario. After it, attaches heals and a screenshot, then closes the session |
+| TestInitializeHooks | `runner.hooks.TestInitializeHooks` | Names the session and binds it to the thread before each scenario. After it, attaches heals and a screenshot, then closes the session |
 | Steps | `steps.*` | Turn Gherkin into calls on page objects and API classes. No selectors and no raw URLs |
 | Cleanup | `ServiceCleanup` | Delete what the scenario created, newest first, in `@After` |
 | Session | `core.TestSession` | Lazily starts Playwright, holds the page, healer, page objects and grid choices |
-| Scenario data | `context.ScenarioContext` | The data API and GUI steps share: one field per value, with a getter and a setter ([scenario-context.md](scenario-context.md)) |
+| Scenario data | `runner.ScenarioContext` | The data API and GUI steps share: one field per value, with a getter and a setter ([scenario-context.md](scenario-context.md)) |
 | Data helpers | `UniqueData` | unique test data |
 | API | `api.ApiFactory`, `apis.*` | `ApiFactory` creates each API class once; API classes call their service with REST Assured |
 | Pages | `pages.*` | Page objects, one folder per app module (`femodule`, `sample`), and `shared` for what every page uses (`CommonActions`, `SharedElements`, `WindowNavigator`) |
@@ -241,7 +241,7 @@ sequenceDiagram
 ### Scenario lifecycle in words
 
 1. **Discovery.** `TestRunner` points Cucumber at `src/test/resources/features`, with glue
-   `com.agenticqa.steps` and `com.agenticqa.hooks`. Tags (`-Dcucumber.filter.tags`) select scenarios.
+   `com.agenticqa.steps` and `com.agenticqa.runner.hooks`. Tags (`-Dcucumber.filter.tags`) select scenarios.
 2. **Scheduling.** The overridden `scenarios()` `DataProvider` is `parallel = true`, and Surefire passes
    `dataproviderthreadcount = ${threads}`, so up to N scenarios run at once.
 3. **Wiring.** For each scenario, PicoContainer builds a fresh object graph: `TestSession`, the step classes and

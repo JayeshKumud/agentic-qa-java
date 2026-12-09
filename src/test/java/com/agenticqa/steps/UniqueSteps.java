@@ -2,7 +2,7 @@ package com.agenticqa.steps;
 
 import lombok.extern.slf4j.Slf4j;
 import com.agenticqa.apis.model.Unique;
-import com.agenticqa.context.ScenarioContext;
+import com.agenticqa.runner.ScenarioContext;
 import com.agenticqa.helpers.BackUniqueTransit;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
