@@ -24,6 +24,21 @@ public class LoginPage implements PageComponents {
 
     private final Healer healer;
 
+    /** The login form. */
+    public final Locator loginForm;
+
+    /** The username or email field. */
+    public final Locator usernameInput;
+
+    /** The password field. */
+    public final Locator passwordInput;
+
+    /** The sign in button. */
+    public final Locator signInButton;
+
+    /** The invalid username or password error message; may rightly be missing, so never healed. */
+    public final Locator invalidLoginError;
+
     /**
      * Wraps the window that shows the login page.
      *
@@ -31,9 +46,14 @@ public class LoginPage implements PageComponents {
      * @param healer this scenario's healer
      */
     public LoginPage(Page page, Healer healer) {
-        this.page = HealingPage.of(page, healer, "LoginPage");
+        this.page = HealingPage.of(page, healer, this);
         this.plainPage = HealingPage.plain(page);
         this.healer = healer;
+        this.loginForm = this.page.locator("#kc-form-login");
+        this.usernameInput = this.page.locator("#username");
+        this.passwordInput = this.page.locator("#password");
+        this.signInButton = this.page.locator("#kc-login");
+        this.invalidLoginError = this.plainPage.getByText("Invalid username or password");
     }
 
     @Override
@@ -44,31 +64,6 @@ public class LoginPage implements PageComponents {
     @Override
     public Healer healer() {
         return healer;
-    }
-
-    /** @return the login form */
-    public Locator loginForm() {
-        return page.locator("#kc-form-login");
-    }
-
-    /** @return the username or email field */
-    public Locator usernameInput() {
-        return page.locator("#username");
-    }
-
-    /** @return the password field */
-    public Locator passwordInput() {
-        return page.locator("#password");
-    }
-
-    /** @return the sign in button */
-    public Locator signInButton() {
-        return page.locator("#kc-login");
-    }
-
-    /** @return the invalid username or password error message; may rightly be missing, so never healed */
-    public Locator invalidLoginError() {
-        return plainPage.getByText("Invalid username or password");
     }
 
     /**
@@ -82,7 +77,7 @@ public class LoginPage implements PageComponents {
     @Override
     public LoginPage verifyDisplayed() {
         CommonActions.assertTitle(page, PAGE_TITLE);
-        CommonActions.assertVisible(signInButton(), "the sign in button of the login page");
+        CommonActions.assertVisible(signInButton, "the sign in button of the login page");
         shared().waitUntilReady();
         return this;
     }
@@ -98,9 +93,9 @@ public class LoginPage implements PageComponents {
      */
     public HomePage signIn(String username, String password) {
         verifyDisplayed(); // waits for the login page (title, sign in button), so no lookup runs mid-redirect
-        usernameInput().fill(username);
-        passwordInput().fill(password);
-        signInButton().click();
+        usernameInput.fill(username);
+        passwordInput.fill(password);
+        signInButton.click();
         page.waitForLoadState();
         return new HomePage(page, healer).verifyDisplayed();
     }

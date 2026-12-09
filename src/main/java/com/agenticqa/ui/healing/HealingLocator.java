@@ -43,16 +43,19 @@ public final class HealingLocator {
      * @param original the Playwright locator
      * @param page     the window (plain)
      * @param healer   the scenario's healer
-     * @param owner    the page object's class name, the key's first part
-     * @param origin   the page object's line and method, for the report
+     * @param owner      the page object's class name, the key's first part
+     * @param pageObject the page object, to name a locator after its field; may be null
+     * @param origin     the page object's line and method, for the report
      * @return the healing locator
      */
-    static Locator wrap(Locator original, Page page, Healer healer, String owner, CallSite origin) {
+    static Locator wrap(Locator original, Page page, Healer healer, String owner, Object pageObject,
+                        CallSite origin) {
         String selector = selectorOf(original);
         ElementDefinition element = new ElementDefinition(owner + " > " + selector, origin.description(selector),
                 selector, origin.file(), original);
+        boolean inConstructor = "<init>".equals(origin.method());
         return (Locator) Proxy.newProxyInstance(HealingLocator.class.getClassLoader(), new Class<?>[] {Locator.class},
-                new Handler(element, page, healer, owner));
+                new Handler(element, page, healer, owner, inConstructor ? pageObject : null));
     }
 
     /**
@@ -76,7 +79,7 @@ public final class HealingLocator {
      */
     public static Locator resolved(Locator locator) {
         Handler handler = handlerOf(locator);
-        return handler == null ? locator : handler.healer.resolve(handler.page, handler.element, true);
+        return handler == null ? locator : handler.healer.resolve(handler.page, handler.element(locator), true);
     }
 
     /**
@@ -87,7 +90,7 @@ public final class HealingLocator {
      */
     public static ElementDefinition definitionOf(Locator locator) {
         Handler handler = handlerOf(locator);
-        return handler == null ? null : handler.element;
+        return handler == null ? null : handler.element(locator);
     }
 
     private static Handler handlerOf(Locator locator) {
@@ -164,18 +167,61 @@ public final class HealingLocator {
         }
     }
 
+    /**
+     * The name of the field of {@code pageObject} that holds {@code locator}, or null.
+     *
+     * @param pageObject the page object
+     * @param locator    the healing locator
+     * @return the field's name, for example "searchInput"
+     */
+    static String fieldHolding(Object pageObject, Locator locator) {
+        for (Class<?> type = pageObject.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (!isLocatorField(field)) continue;
+                try {
+                    field.setAccessible(true);
+                    if (field.get(pageObject) == locator) return field.getName();
+                } catch (ReflectiveOperationException | RuntimeException inaccessible) {
+                    // not readable: not this one
+                }
+            }
+        }
+        return null;
+    }
+
     /** Runs the calls of one healing locator. */
     private static final class Handler implements InvocationHandler {
-        private final ElementDefinition element;
+        private volatile ElementDefinition element;
         private final Page page;
         private final Healer healer;
         private final String owner;
+        /** The page object whose constructor made this locator, until it is named after its field. */
+        private volatile Object unnamedIn;
 
-        Handler(ElementDefinition element, Page page, Healer healer, String owner) {
+        Handler(ElementDefinition element, Page page, Healer healer, String owner, Object unnamedIn) {
             this.element = element;
             this.page = page;
             this.healer = healer;
             this.owner = owner;
+            this.unnamedIn = unnamedIn;
+        }
+
+        /**
+         * The element; a locator made in a page object's constructor is first named after the field that holds it
+         * ({@code searchInput} is "search input"), once that field is set.
+         */
+        ElementDefinition element(Object proxy) {
+            Object pageObject = unnamedIn;
+            if (pageObject != null) {
+                String field = fieldHolding(pageObject, (Locator) proxy);
+                if (field != null) {
+                    ElementDefinition e = element;
+                    element = new ElementDefinition(e.key(), CallSite.words(field), e.selector(), e.file(),
+                            e.locator());
+                    unnamedIn = null;
+                }
+            }
+            return element;
         }
 
         @Override
@@ -189,10 +235,10 @@ public final class HealingLocator {
             Object[] plainArgs = plainArguments(args);
             if (Locator.class.equals(method.getReturnType())) {
                 Locator child = (Locator) HealingLocator.invoke(method, element.locator(), plainArgs);
-                return wrap(child, page, healer, owner, CallSite.find());
+                return wrap(child, page, healer, owner, null, CallSite.find());
             }
             if (PASS_THROUGH.contains(name)) return HealingLocator.invoke(method, element.locator(), plainArgs);
-            Locator found = healer.resolve(page, element, mayHeal(name, args));
+            Locator found = healer.resolve(page, element(proxy), mayHeal(name, args));
             return HealingLocator.invoke(method, found, plainArgs);
         }
     }

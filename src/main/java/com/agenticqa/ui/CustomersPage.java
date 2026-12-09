@@ -12,7 +12,7 @@ import java.util.List;
  * Page object of the customers page ("/"): search form, results table, pagination and the add-customer form.
  * Steps talk to this class and never use selectors themselves.
  * <p>
- * Its locators are written here, one method each, on a self-healing page ({@link HealingPage}): a changed id is
+ * Its locators are written here, one field each (a method for one that takes a value), on a self-healing page ({@link HealingPage}): a changed id is
  * fixed in this class, and the self-healing scenarios rename ids to show a heal. The result rows and the
  * empty-result message can legitimately be absent, so they are on {@code plainPage}, which never heals.
  * <p>
@@ -35,6 +35,36 @@ public class CustomersPage implements PageComponents {
 
     private final Healer healer;
 
+    /** The search input. */
+    public final Locator searchInput;
+
+    /** The search button. */
+    public final Locator searchButton;
+
+    /** The new customer name input. */
+    public final Locator newCustomerName;
+
+    /** The new customer email input. */
+    public final Locator newCustomerEmail;
+
+    /** The add customer button. */
+    public final Locator addCustomerButton;
+
+    /** The next page link. */
+    public final Locator nextPageLink;
+
+    /** The previous page link. */
+    public final Locator previousPageLink;
+
+    /** The "Page X of Y" text. */
+    public final Locator pageIndicator;
+
+    /** Rows of the results table, for assertions such as hasCount; may be none, so never healed. */
+    public final Locator rows;
+
+    /** The "No customers found." cell, shown when nothing matches; may rightly be missing, so never healed. */
+    public final Locator noResultsMessage;
+
     /**
      * Wraps the scenario's browser page.
      *
@@ -42,9 +72,19 @@ public class CustomersPage implements PageComponents {
      * @param healer this scenario's healer
      */
     public CustomersPage(Page page, Healer healer) {
-        this.page = HealingPage.of(page, healer, "CustomersPage");
+        this.page = HealingPage.of(page, healer, this);
         this.plainPage = HealingPage.plain(page);
         this.healer = healer;
+        this.searchInput = this.page.locator("#search-input");
+        this.searchButton = this.page.locator("#search-button");
+        this.newCustomerName = this.page.locator("#new-customer-name");
+        this.newCustomerEmail = this.page.locator("#new-customer-email");
+        this.addCustomerButton = this.page.locator("#add-customer-button");
+        this.nextPageLink = this.page.locator("#next-page-link");
+        this.previousPageLink = this.page.locator("#prev-page-link");
+        this.pageIndicator = this.page.locator("#page-indicator");
+        this.rows = this.plainPage.locator("#customers-table tr.customer-row");
+        this.noResultsMessage = this.plainPage.locator("#no-results");
     }
 
     @Override
@@ -55,68 +95,6 @@ public class CustomersPage implements PageComponents {
     @Override
     public Healer healer() {
         return healer;
-    }
-
-    /** @return the search input */
-    public Locator searchInput() {
-        return page.locator("#search-input");
-    }
-
-    /** @return the search button */
-    public Locator searchButton() {
-        return page.locator("#search-button");
-    }
-
-    /** @return the new customer name input */
-    public Locator newCustomerName() {
-        return page.locator("#new-customer-name");
-    }
-
-    /** @return the new customer email input */
-    public Locator newCustomerEmail() {
-        return page.locator("#new-customer-email");
-    }
-
-    /** @return the add customer button */
-    public Locator addCustomerButton() {
-        return page.locator("#add-customer-button");
-    }
-
-    /** @return the next page link */
-    public Locator nextPageLink() {
-        return page.locator("#next-page-link");
-    }
-
-    /** @return the previous page link */
-    public Locator previousPageLink() {
-        return page.locator("#prev-page-link");
-    }
-
-    /**
-     * The "Page X of Y" text.
-     *
-     * @return its locator
-     */
-    public Locator pageIndicator() {
-        return page.locator("#page-indicator");
-    }
-
-    /**
-     * Rows of the results table, for assertions such as hasCount; may be none, so never healed.
-     *
-     * @return the row locator
-     */
-    public Locator rows() {
-        return plainPage.locator("#customers-table tr.customer-row");
-    }
-
-    /**
-     * The "No customers found." cell, shown when nothing matches; may rightly be missing, so never healed.
-     *
-     * @return its locator
-     */
-    public Locator noResultsMessage() {
-        return plainPage.locator("#no-results");
     }
 
     /**
@@ -139,7 +117,7 @@ public class CustomersPage implements PageComponents {
     @Override
     public CustomersPage verifyDisplayed() {
         CommonActions.assertTitle(page, PAGE_TITLE);
-        CommonActions.assertVisible(searchInput(), "the search box of the customers page");
+        CommonActions.assertVisible(searchInput, "the search box of the customers page");
         shared().waitUntilReady();
         return this;
     }
@@ -151,8 +129,8 @@ public class CustomersPage implements PageComponents {
      * @return this page, showing the results
      */
     public CustomersPage search(String text) {
-        searchInput().fill(text);
-        clickAndWait(searchButton());
+        searchInput.fill(text);
+        clickAndWait(searchButton);
         return this;
     }
 
@@ -164,9 +142,9 @@ public class CustomersPage implements PageComponents {
      * @return this page, after the redirect
      */
     public CustomersPage addCustomer(String name, String email) {
-        newCustomerName().fill(name);
-        newCustomerEmail().fill(email);
-        clickAndWait(addCustomerButton());
+        newCustomerName.fill(name);
+        newCustomerEmail.fill(email);
+        clickAndWait(addCustomerButton);
         return this;
     }
 
@@ -176,7 +154,7 @@ public class CustomersPage implements PageComponents {
      * @return this page
      */
     public CustomersPage nextPage() {
-        clickAndWait(nextPageLink());
+        clickAndWait(nextPageLink);
         return this;
     }
 
@@ -186,7 +164,7 @@ public class CustomersPage implements PageComponents {
      * @return this page
      */
     public CustomersPage previousPage() {
-        clickAndWait(previousPageLink());
+        clickAndWait(previousPageLink);
         return this;
     }
 
@@ -210,7 +188,7 @@ public class CustomersPage implements PageComponents {
      */
     public List<CustomerRow> visibleRows() {
         List<CustomerRow> result = new ArrayList<>();
-        for (Locator row : rows().all()) {
+        for (Locator row : rows.all()) {
             result.add(new CustomerRow(
                     Long.parseLong(row.getAttribute("data-customer-id")),
                     row.locator(".col-name").innerText().trim(),

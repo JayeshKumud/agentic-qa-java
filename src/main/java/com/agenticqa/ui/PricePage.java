@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * Page object of the Price window, opened with {@code windows.switchToWindow(Window.PRICE_BOOKING)}
  * ({@link WindowNavigator}). Steps talk to this class and never use selectors themselves.
  * <p>
- * Its locators are written here, one method each, on a self-healing page ({@link HealingPage}); elements that
+ * Its locators are written here, one field each (a method for one that takes a value), on a self-healing page ({@link HealingPage}); elements that
  * may rightly be missing, and selectors searched inside a grid cell, never heal.
  * <p>
  * The grid's cells of a column in rows you already have, with {@link GridLibrary#cellIn}: call {@code all()} on
@@ -69,6 +69,18 @@ public class PricePage implements PageComponents {
 
     private final Healer healer;
 
+    /** The filter button. */
+    public final Locator filterButton;
+
+    /** The Search Data button. */
+    public final Locator searchDataButton;
+
+    /** The option list of the open TEST1/TEST2 dropdown; only there while open, so never healed. */
+    public final Locator dropdownList;
+
+    /** The grid rows (a header row has role=row too); never healed. */
+    public final Locator rows;
+
     /**
      * Wraps the Price window.
      *
@@ -76,9 +88,13 @@ public class PricePage implements PageComponents {
      * @param healer this scenario's healer
      */
     public PricePage(Page page, Healer healer) {
-        this.page = HealingPage.of(page, healer, "PricePage");
+        this.page = HealingPage.of(page, healer, this);
         this.plainPage = HealingPage.plain(page);
         this.healer = healer;
+        this.filterButton = this.page.getByTestId("filter");
+        this.searchDataButton = this.page.locator("button[type='button'][data-testid='search']:has(div:text-is('Search Data'))");
+        this.dropdownList = this.plainPage.locator("ul.dropdownK5");
+        this.rows = this.plainPage.locator("div[role='row']");
     }
 
     @Override
@@ -96,16 +112,6 @@ public class PricePage implements PageComponents {
         return plainPage;
     }
 
-    /** @return the filter button */
-    public Locator filterButton() {
-        return page.getByTestId("filter");
-    }
-
-    /** @return the Search Data button */
-    public Locator searchDataButton() {
-        return page.locator("button[type='button'][data-testid='search']:has(div:text-is('Search Data'))");
-    }
-
     /**
      * The input of a TEST dropdown, by its label.
      *
@@ -114,11 +120,6 @@ public class PricePage implements PageComponents {
      */
     public Locator dropdownInput(String label) {
         return page.locator("div.dropdownk2-container:has(p:text-is('" + label + "')) input[data-testid='dropdownk2-input']");
-    }
-
-    /** @return the option list of the open TEST1/TEST2 dropdown; only there while open, so never healed */
-    public Locator dropdownList() {
-        return plainPage.locator("ul.dropdownK5");
     }
 
     /**
@@ -131,18 +132,13 @@ public class PricePage implements PageComponents {
         return page.locator("ul.dropdownK5 li:has(p:text-is('" + option + "'))");
     }
 
-    /** @return the grid rows (a header row has role=row too); never healed */
-    public Locator rows() {
-        return plainPage.locator("div[role='row']");
-    }
-
     /**
      * Clicks the filter button of the Price window.
      *
      * @return this page
      */
     public PricePage openFilter() {
-        filterButton().click();
+        filterButton.click();
         return this;
     }
 
@@ -195,10 +191,9 @@ public class PricePage implements PageComponents {
      */
     public PricePage closeDropdown() {
         page.keyboard().press("Escape");
-        dropdownList().waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.HIDDEN));
+        dropdownList.waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.HIDDEN));
         return this;
     }
-
 
     /**
      * Opens a dropdown by clicking its input, then clicks each option. Before every option it checks that the list
@@ -207,7 +202,7 @@ public class PricePage implements PageComponents {
     private void selectFromDropdown(Locator input, String... options) {
         input.click();
         for (String option : options) {
-            if (!dropdownList().isVisible()) input.click();
+            if (!dropdownList.isVisible()) input.click();
             dropdownOption(option).click();   // waits for the list and the option
         }
     }
@@ -219,7 +214,6 @@ public class PricePage implements PageComponents {
      * @return the number of rows, a header row included if the grid marks it role=row
      */
     public int rowCount() {
-        Locator rows = rows();
         rows.first().waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.VISIBLE));
         return rows.count();
     }
@@ -464,7 +458,7 @@ public class PricePage implements PageComponents {
     @Override
     public PricePage verifyDisplayed() {
         CommonActions.assertTitle(page, PAGE_TITLE);
-        CommonActions.assertVisible(searchDataButton(), "the Price window's Search Data button");
+        CommonActions.assertVisible(searchDataButton, "the Price window's Search Data button");
         shared().waitUntilReady();
         return this;
     }

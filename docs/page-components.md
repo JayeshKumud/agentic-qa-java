@@ -147,14 +147,18 @@ public class OrdersPage implements PageComponents {
     private final Page plainPage;   // its locators never heal
     private final Healer healer;
 
+    /** The search box. */
+    public final Locator searchInput;
+    /** The "No orders found" message; may rightly be missing. */
+    public final Locator noOrders;
+
     public OrdersPage(Page page, Healer healer) {
-        this.page = HealingPage.of(page, healer, "OrdersPage");
+        this.page = HealingPage.of(page, healer, this);
         this.plainPage = HealingPage.plain(page);
         this.healer = healer;
+        this.searchInput = this.page.getByPlaceholder("Search by name");
+        this.noOrders = this.plainPage.getByText("No orders found");
     }
-
-    public Locator searchInput() { return page.getByPlaceholder("Search by name"); }
-    public Locator noOrders()    { return plainPage.getByText("No orders found"); }   // may rightly be missing
 
     @Override public Page window()   { return plainPage; }
     @Override public Healer healer() { return healer; }
@@ -162,7 +166,7 @@ public class OrdersPage implements PageComponents {
     @Override
     public OrdersPage verifyDisplayed() {
         CommonActions.assertTitle(page, PAGE_TITLE);                        // 1. the right page
-        CommonActions.assertVisible(searchInput(), "the orders search box"); // 2. its own element is there
+        CommonActions.assertVisible(searchInput, "the orders search box");   // 2. its own element is there
         shared().waitUntilReady();                                           // 3. it has finished loading
         return this;
     }

@@ -22,15 +22,16 @@ import java.util.List;
  *     private final Page page;        // its locators heal
  *     private final Page plainPage;   // its locators never heal
  *     private final Healer healer;
+ *     public final Locator searchInput;
+ *     public final Locator noOrders;      // may rightly be missing
  *
  *     public OrdersPage(Page page, Healer healer) {
- *         this.page = HealingPage.of(page, healer, "OrdersPage");
+ *         this.page = HealingPage.of(page, healer, this);
  *         this.plainPage = HealingPage.plain(page);
  *         this.healer = healer;
+ *         this.searchInput = this.page.getByPlaceholder("Search by name");
+ *         this.noOrders = this.plainPage.getByText("No orders found");
  *     }
- *
- *     public Locator searchInput()   { return page.getByPlaceholder("Search by name"); }
- *     public Locator noOrders()      { return plainPage.getByText("No orders found"); }   // may rightly be missing
  *
  *     &#64;Override public Page window()     { return plainPage; }
  *     &#64;Override public Healer healer()   { return healer; }
@@ -111,7 +112,7 @@ public interface PageComponents {
             }
         }
         throw new IllegalArgumentException(getClass().getSimpleName() + " has no locator '" + name
-                + "': add a method public Locator " + name + "() { return page.locator(...); }, or use one of: "
+                + "': add a field public final Locator " + name + " (set in the constructor), or use one of: "
                 + (names.isEmpty() ? "none" : String.join(", ", names)));
     }
 
@@ -181,17 +182,17 @@ public interface PageComponents {
      * Opens this window's dropdown and picks one of its options: clicks the dropdown button (one per window, found
      * by its data-testid), then the option (the {@code li} in the option list whose span shows {@code option}). The
      * click on the option waits for the list to appear. If the list closes again before the option is clicked, the
-     * button is clicked once more and the option again ({@link SharedElements#dropdownButton()},
+     * button is clicked once more and the option again ({@link SharedElements#dropdownButton},
      * {@link SharedElements#dropdownOption(String)}).
      *
      * @param option the text of the option, exactly as shown, for example {@code Window.PRICE_BOOKING.text()}
      */
     default void selectDropdownOption(String option) {
         try {
-            shared().dropdownButton().click();
+            shared().dropdownButton.click();
             shared().dropdownOption(option).click(new Locator.ClickOptions().setTimeout(5000));
         } catch (PlaywrightException listClosedTooSoon) {
-            shared().dropdownButton().click();
+            shared().dropdownButton.click();
             shared().dropdownOption(option).click();
         }
     }

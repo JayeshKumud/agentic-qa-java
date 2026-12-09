@@ -23,10 +23,22 @@ public class KlmPage implements PageComponents {
 
     private final Healer healer;
 
+    /** The user name input of the login form (Keycloak's default id: check it against the real page). */
+    public final Locator loginInput;
+
+    /** The password input of the login form. */
+    public final Locator passwordInput;
+
+    /** The sign in button of the login form. */
+    public final Locator loginButton;
+
     public KlmPage(Page page, Healer healer) {
-        this.page = HealingPage.of(page, healer, "KlmPage");
+        this.page = HealingPage.of(page, healer, this);
         this.plainPage = HealingPage.plain(page);
         this.healer = healer;
+        this.loginInput = this.page.locator("#username");
+        this.passwordInput = this.page.locator("#password");
+        this.loginButton = this.page.locator("#kc-login");
     }
 
     @Override
@@ -39,21 +51,6 @@ public class KlmPage implements PageComponents {
         return healer;
     }
 
-    /** @return the user name input of the login form (Keycloak's default id: check it against the real page) */
-    public Locator loginInput() {
-        return page.locator("#username");
-    }
-
-    /** @return the password input of the login form */
-    public Locator passwordInput() {
-        return page.locator("#password");
-    }
-
-    /** @return the sign in button of the login form */
-    public Locator loginButton() {
-        return page.locator("#kc-login");
-    }
-
     /**
      * Opens the KLM GUI: waits for DOMContentLoaded (gui.openTimeoutMs), then until the login input is
      * visible (gui.loginInputTimeoutMs), then until the window is ready ({@link SharedElements#waitUntilReady()}).
@@ -62,7 +59,7 @@ public class KlmPage implements PageComponents {
         page.navigate(Settings.getKlmUrl(), new Page.NavigateOptions()
                 .setWaitUntil(WaitUntilState.DOMCONTENTLOADED)
                 .setTimeout(Settings.getGuiOpenTimeoutMs()));
-        loginInput().waitFor(new Locator.WaitForOptions()
+        loginInput.waitFor(new Locator.WaitForOptions()
                 .setState(WaitForSelectorState.VISIBLE)
                 .setTimeout(Settings.getLoginInputTimeoutMs()));
         shared().waitUntilReady();
@@ -71,9 +68,9 @@ public class KlmPage implements PageComponents {
 
     /** Logs in with a user name and password and waits for the next page (DOMContentLoaded). */
     public KlmPage login(String userName, String password) {
-        loginInput().fill(userName);
-        passwordInput().fill(password);
-        loginButton().click();
+        loginInput.fill(userName);
+        passwordInput.fill(password);
+        loginButton.click();
         page.waitForLoadState(LoadState.DOMCONTENTLOADED,
                 new Page.WaitForLoadStateOptions().setTimeout(Settings.getGuiOpenTimeoutMs()));
         return this;

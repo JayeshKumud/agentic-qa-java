@@ -225,11 +225,11 @@ Steps get it with `ApiFactory.getApi(OrderApi.class)`. Request and response bodi
 
 ### 3. A new page
 
-1. Create a page object in `src/main/java/com/agenticqa/ui/` that implements `PageComponents`, with one method
-   per element on a self-healing page:
+1. Create a page object in `src/main/java/com/agenticqa/ui/` that implements `PageComponents`, with one field
+   per element, set in the constructor on a self-healing page (`this.page = HealingPage.of(page, healer, this)`):
    ```java
-   public Locator searchInput() { return page.locator("#search-input"); }                       // heals
-   public Locator rows()        { return plainPage.locator("#customers-table tr.customer-row"); } // never heals
+   this.searchInput = this.page.locator("#search-input");                       // heals
+   this.rows = this.plainPage.locator("#customers-table tr.customer-row");      // never heals
    ```
    Use `plainPage` for elements that can legitimately be missing (result rows, empty states). End its
    `verifyDisplayed()` with `shared().waitUntilReady()`.

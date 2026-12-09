@@ -31,7 +31,7 @@ public class UniquePage implements PageComponents {
      * @param healer this scenario's healer
      */
     public UniquePage(Page page, Healer healer) {
-        this.page = HealingPage.of(page, healer, "UniquePage");
+        this.page = HealingPage.of(page, healer, this);
         this.plainPage = HealingPage.plain(page);
         this.healer = healer;
     }

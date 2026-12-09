@@ -120,7 +120,7 @@ public class CustomerUiSteps {
     @Then("the results show only that customer with status {string}")
     public void onlyThatCustomer(String status) {
         Customer expected = session.data().get(CUSTOMER);
-        assertThat(pages.customers().rows()).hasCount(1);
+        assertThat(pages.customers().rows).hasCount(1);
         CustomerRow row = pages.customers().visibleRows().get(0);
         assertEquals(row.id(), expected.getId().longValue());
         assertEquals(row.name(), expected.getName());
@@ -131,8 +131,8 @@ public class CustomerUiSteps {
     /** Checks the empty-result message and that no rows are shown. */
     @Then("the page says no customers were found")
     public void noCustomersFound() {
-        assertThat(pages.customers().noResultsMessage()).hasText("No customers found.");
-        assertThat(pages.customers().rows()).hasCount(0);
+        assertThat(pages.customers().noResultsMessage).hasText("No customers found.");
+        assertThat(pages.customers().rows).hasCount(0);
     }
 
     /**
@@ -143,8 +143,8 @@ public class CustomerUiSteps {
      */
     @Then("the page shows {int} customer(s) and {string}")
     public void pageShows(int count, String indicator) {
-        assertThat(pages.customers().rows()).hasCount(count);
-        assertThat(pages.customers().pageIndicator()).hasText(indicator);
+        assertThat(pages.customers().rows).hasCount(count);
+        assertThat(pages.customers().pageIndicator).hasText(indicator);
     }
 
     /**

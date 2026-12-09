@@ -5,14 +5,15 @@ hold their locators (and why some never heal): [locators.md](locators.md).
 
 ## 1. How a locator gets used
 
-A page object writes each element as one method, with Playwright's own methods on its self-healing `page`:
+A page object writes each element as one field, set in its constructor with Playwright's own methods on its
+self-healing `page` (a method only for a locator that takes a value):
 
 ```java
-public Locator searchInput()  { return page.locator("#search-input"); }
-public Locator signInButton() { return page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign in")); }
+this.searchInput = this.page.locator("#search-input");
+this.signInButton = this.page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign in"));
 
-searchInput().fill("Ada");     // the page object's actions use the methods
-signInButton().click();
+searchInput.fill("Ada");     // the page object's actions use the fields
+signInButton.click();
 ```
 
 `page.locator(...)` takes a **Playwright selector string**. Playwright looks at how the string starts and picks a
@@ -55,7 +56,7 @@ mvn -q exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="code
 
 Use the **Pick locator** button in the recorder window, hover over an element, and copy what it shows, for
 example `getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign in"))`. Paste it after `page.`
-in the page object's locator method.
+in the page object's constructor, where its locator field is set.
 
 ## 3. Which locator to choose
 
@@ -140,8 +141,8 @@ page.locator("xpath=//*[@type='submit' and @name='login']")
 ### Self-healing or not
 
 ```java
-public Locator signInButton() { return page.locator("#kc-login"); }                                   // heals
-public Locator errorMessage() { return plainPage.getByText("Invalid username or password"); }        // never heals
+this.signInButton = this.page.locator("#kc-login");                                   // heals
+this.errorMessage = this.plainPage.getByText("Invalid username or password");        // never heals
 ```
 
 - On `page`, the locator heals: if the selector stops matching, the healer looks for the element that looks like
@@ -178,12 +179,12 @@ All of these find `<input id="username">`:
 | `xpath=//*[@id='username']` | XPath | only if you need XPath anyway |
 
 ```java
-public Locator usernameField() { return page.locator("#username"); }
-public Locator signInButton()  { return page.locator("id=kc-login"); }
-public Locator errorBox()      { return plainPage.locator("[id='error-box']"); }
+this.usernameField = this.page.locator("#username");
+this.signInButton = this.page.locator("id=kc-login");
+this.errorBox = this.plainPage.locator("[id='error-box']");
 
-usernameField().fill("system");
-signInButton().click();
+usernameField.fill("system");
+signInButton.click();
 ```
 
 When `#id` does not work:
@@ -208,11 +209,11 @@ All of these find `<input type="password" name="password">`:
 | `xpath=//input[@type='password']` | XPath | the same, as XPath |
 
 ```java
-public Locator passwordInput()   { return page.locator("input[type='password']"); }
-public Locator newPassword()     { return page.locator("input[type='password'][name='newPassword']"); }
-public Locator confirmPassword() { return page.locator("input[type='password'][name='confirmPassword']"); }
+this.passwordInput = this.page.locator("input[type='password']");
+this.newPassword = this.page.locator("input[type='password'][name='newPassword']");
+this.confirmPassword = this.page.locator("input[type='password'][name='confirmPassword']");
 
-passwordInput().fill(password);
+passwordInput.fill(password);
 ```
 
 - A login form usually has one password field, so `input[type='password']` is unique and survives id and name
@@ -260,20 +261,20 @@ return page.locator("xpath=//tr[td[1][normalize-space()='" + name + "']]//button
 
 ## 6. Examples
 
-The element, then a good locator method for it:
+The element, then a good locator for it (a field set in the page object's constructor):
 
 ```html
 <input id="username" name="username" type="text">              <!-- label: "Username or email" -->
 ```
 ```java
-public Locator usernameField() { return page.locator("#username"); }
+this.usernameField = this.page.locator("#username");
 ```
 
 ```html
 <button type="submit" name="login" class="btn btn-primary">Sign in</button>
 ```
 ```java
-public Locator loginButton() { return page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign in").setExact(true)); }
+this.loginButton = this.page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign in").setExact(true));
 ```
 or, if the text may be translated: `page.locator("[type=submit][name=login]")`
 
@@ -281,21 +282,21 @@ or, if the text may be translated: `page.locator("[type=submit][name=login]")`
 <input placeholder="Search customers" class="form-control">
 ```
 ```java
-public Locator searchInput() { return page.getByPlaceholder("Search customers"); }
+this.searchInput = this.page.getByPlaceholder("Search customers");
 ```
 
 ```html
 <div data-testid="change-role">Change role</div>
 ```
 ```java
-public Locator roleTitle() { return page.getByTestId("change-role"); }
+this.roleTitle = this.page.getByTestId("change-role");
 ```
 
 ```html
 <span class="alert">Invalid username or password.</span>
 ```
 ```java
-public Locator invalidLoginError() { return plainPage.getByText("Invalid username or password"); }
+this.invalidLoginError = this.plainPage.getByText("Invalid username or password");
 ```
 
 ```html

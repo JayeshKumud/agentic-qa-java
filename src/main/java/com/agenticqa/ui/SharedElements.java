@@ -14,10 +14,10 @@ import org.testng.Assert;
  * per element, and {@link #waitUntilReady()}, which every page's verifyDisplayed ends with. The windows the dropdown
  * options open are the {@link Window} enum:
  * <pre>
- * pages.home().shared().logoutButton().click();
- * pages.home().shared().dropdownButton().click();
+ * pages.home().shared().logoutButton.click();
+ * pages.home().shared().dropdownButton.click();
  * pages.home().shared().roleButton(role).click();
- * new SharedElements(page, healer).helpButton().click();
+ * new SharedElements(page, healer).helpButton.click();
  * </pre>
  * The locators are written here, on a self-healing page ({@link HealingPage}), so healing and the failure report's
  * element lookups work as for every other element.
@@ -50,6 +50,24 @@ public final class SharedElements {
     /** The same window; its locators never heal. */
     private final Page plainPage;
 
+    /** The help button (on every page, CommonActions.openHelp). */
+    public final Locator helpButton;
+
+    /** The keyboard shortcuts button (on every page, CommonActions.openKeyboardShortcuts). */
+    public final Locator keyboardShortcutsButton;
+
+    /** The log out button of the home page: {@code textButton(LOG_OUT)}. */
+    public final Locator logoutButton;
+
+    /**
+     * The window's dropdown button. Every window has one, found by its data-testid, whatever its text (Add tool,
+     * Price Booking, ...).
+     */
+    public final Locator dropdownButton;
+
+    /** The loading indicators of {@link #LOADING_INDICATORS}, visible or not; never healed. */
+    public final Locator loadingIndicators;
+
     /**
      * Binds the shared elements to a window.
      *
@@ -57,23 +75,13 @@ public final class SharedElements {
      * @param healer this scenario's healer
      */
     public SharedElements(Page page, Healer healer) {
-        this.page = HealingPage.of(page, healer, "SharedElements");
+        this.page = HealingPage.of(page, healer, this);
         this.plainPage = HealingPage.plain(page);
-    }
-
-    /** @return the help button (on every page, CommonActions.openHelp) */
-    public Locator helpButton() {
-        return page.locator("button[aria-label='Help']");
-    }
-
-    /** @return the keyboard shortcuts button (on every page, CommonActions.openKeyboardShortcuts) */
-    public Locator keyboardShortcutsButton() {
-        return page.locator("button[aria-label='Keyboard shortcuts']");
-    }
-
-    /** @return the log out button of the home page: {@code textButton(LOG_OUT)} */
-    public Locator logoutButton() {
-        return textButton(LOG_OUT);
+        this.helpButton = this.page.locator("button[aria-label='Help']");
+        this.keyboardShortcutsButton = this.page.locator("button[aria-label='Keyboard shortcuts']");
+        this.logoutButton = textButton(LOG_OUT);
+        this.dropdownButton = this.page.locator("button[data-testid^='dropdown-menu']");
+        this.loadingIndicators = this.plainPage.locator(LOADING_INDICATORS);
     }
 
     /**
@@ -98,16 +106,6 @@ public final class SharedElements {
     }
 
     /**
-     * The window's dropdown button. Every window has one, found by its data-testid, whatever its text (Add tool,
-     * Price Booking, ...).
-     *
-     * @return the button
-     */
-    public Locator dropdownButton() {
-        return page.locator("button[data-testid^='dropdown-menu']");
-    }
-
-    /**
      * An option of the open dropdown, by its text: the li whose span shows it, for example
      * {@code Window.PRICE_BOOKING.text()}.
      *
@@ -127,11 +125,6 @@ public final class SharedElements {
     public Locator filterDropdownInput(String label) {
         return page.locator(".main-heading_filter_item .dropdownV2-container:has(p.dropdownV2-label:text-is('"
                 + quoted(label) + "')) input[data-testid='dropdown-v2-input']");
-    }
-
-    /** @return the loading indicators of {@link #LOADING_INDICATORS}, visible or not; never healed */
-    public Locator loadingIndicators() {
-        return plainPage.locator(LOADING_INDICATORS);
     }
 
     /**

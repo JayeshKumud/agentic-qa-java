@@ -139,6 +139,46 @@ public class HealingPageTest {
                 "page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(\"Search\").setExact(true))");
     }
 
+    /** A page object with its locators in fields, as the app's pages have them. */
+    public static final class FieldsPage implements PageComponents {
+        private final Page page;
+        private final Healer healer;
+        /** The search box. */
+        public final Locator searchInput;
+
+        public FieldsPage(Page page, Healer healer) {
+            this.page = HealingPage.of(page, healer, this);
+            this.healer = healer;
+            this.searchInput = this.page.locator("#search-input");
+        }
+
+        @Override
+        public Page window() {
+            return HealingPage.plain(page);
+        }
+
+        @Override
+        public Healer healer() {
+            return healer;
+        }
+    }
+
+    @Test
+    public void aLocatorInAFieldIsNamedAfterTheField() {
+        FieldsPage search = new FieldsPage(window, healer);
+        search.searchInput.fill("Ada");
+        window.setContent(FORM.replace("id=\"search-input\"", "id=\"customer-search\""));
+
+        search.searchInput.fill("Grace");
+
+        HealEvent heal = healer.events().get(0);
+        assertEquals(heal.key(), "FieldsPage > #search-input");
+        assertEquals(heal.description(), "search input");
+        assertEquals(heal.newSelector(), "#customer-search");
+        assertTrue(heal.file().startsWith("HealingPageTest.java:"), heal.file());
+        assertSame(search.locatorNamed("searchInput"), search.searchInput);
+    }
+
     @Test
     public void countsNeverStartAHeal() {
         SearchPage search = new SearchPage(window, healer);

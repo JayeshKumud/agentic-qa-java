@@ -31,15 +31,26 @@ record CallSite(String file, String method) {
     }
 
     /**
-     * The element's readable name: the locator method's name in words ({@code searchInput()} is "search input",
-     * {@code addCustomerButton()} "add customer button"). A locator created in a constructor or a lambda is named
-     * by its selector.
+     * The element's readable name: the locator method's name in words ({@code searchInput} is "search input",
+     * {@code addCustomerButton} "add customer button"). A locator created in a constructor or a lambda is named
+     * by its selector here; one kept in a page object's field is then named after the field
+     * ({@link HealingPage#of(com.microsoft.playwright.Page, Healer, Object)}).
      *
      * @param selector the locator's selector
      * @return the readable name
      */
     String description(String selector) {
         if (method == null || method.startsWith("<") || method.startsWith("lambda$")) return selector;
-        return method.replaceAll("([a-z0-9])([A-Z])", "$1 $2").toLowerCase(Locale.ROOT);
+        return words(method);
+    }
+
+    /**
+     * A Java name in words: "addCustomerButton" is "add customer button".
+     *
+     * @param name a method or field name
+     * @return its words, lower case
+     */
+    static String words(String name) {
+        return name.replaceAll("([a-z0-9])([A-Z])", "$1 $2").toLowerCase(Locale.ROOT);
     }
 }

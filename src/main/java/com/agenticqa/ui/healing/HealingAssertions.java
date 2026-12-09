@@ -12,7 +12,7 @@ import com.microsoft.playwright.assertions.PlaywrightAssertions;
  * <pre>
  * import static com.agenticqa.ui.healing.HealingAssertions.assertThat;
  *
- * assertThat(pages.customers().pageIndicator()).hasText("Page 1 of 2");
+ * assertThat(pages.customers().pageIndicator).hasText("Page 1 of 2");
  * </pre>
  * A healing locator is found first (healed if needed), so assert on elements that must be there. Elements that may
  * rightly be missing ({@code hasCount(0)}, {@code isHidden()}) belong on the page object's plain page, which never

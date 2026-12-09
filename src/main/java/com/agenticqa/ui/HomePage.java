@@ -9,7 +9,7 @@ import com.microsoft.playwright.Page;
  * Page object of the home page: the first window after sign in, where other windows are opened from. Steps talk to
  * this class and never use selectors themselves.
  * <p>
- * Its locators are written here, one method each, on a self-healing page ({@link HealingPage}); elements that may
+ * Its locators are written here, one field each (a method for one that takes a value), on a self-healing page ({@link HealingPage}); elements that may
  * rightly be missing are on {@code plainPage}, which never heals.
  */
 public class HomePage implements PageComponents {
@@ -25,6 +25,33 @@ public class HomePage implements PageComponents {
 
     private final Healer healer;
 
+    /** The add tool button. */
+    public final Locator addToolButton;
+
+    /** The save layout button. */
+    public final Locator saveLayoutButton;
+
+    /** The load layout button. */
+    public final Locator loadLayoutButton;
+
+    /** The banner shown after a layout is saved; never healed. */
+    public final Locator layoutSavedBanner;
+
+    /** The change role title. */
+    public final Locator roleTitle;
+
+    /** The log out button. */
+    public final Locator logOutButton;
+
+    /** The open modal dialog; never healed. */
+    public final Locator modalBox;
+
+    /** The table body rows; never healed. */
+    public final Locator tableRows;
+
+    /** The first notification row; never healed. */
+    public final Locator firstNotification;
+
     /**
      * Wraps the scenario's browser page.
      *
@@ -32,9 +59,18 @@ public class HomePage implements PageComponents {
      * @param healer this scenario's healer
      */
     public HomePage(Page page, Healer healer) {
-        this.page = HealingPage.of(page, healer, "HomePage");
+        this.page = HealingPage.of(page, healer, this);
         this.plainPage = HealingPage.plain(page);
         this.healer = healer;
+        this.addToolButton = this.page.locator(".add-tool-button-wrapper");
+        this.saveLayoutButton = this.page.getByText("Save Layout");
+        this.loadLayoutButton = this.page.getByText("Load Layout");
+        this.layoutSavedBanner = this.plainPage.getByText("Layout saved");
+        this.roleTitle = this.page.getByTestId("change-role");
+        this.logOutButton = this.page.getByText("Log out");
+        this.modalBox = this.plainPage.getByTestId("modal-box");
+        this.tableRows = this.plainPage.locator("tbody tr");
+        this.firstNotification = this.plainPage.locator("[row-index='0']");
     }
 
     @Override
@@ -45,51 +81,6 @@ public class HomePage implements PageComponents {
     @Override
     public Healer healer() {
         return healer;
-    }
-
-    /** @return the add tool button */
-    public Locator addToolButton() {
-        return page.locator(".add-tool-button-wrapper");
-    }
-
-    /** @return the save layout button */
-    public Locator saveLayoutButton() {
-        return page.getByText("Save Layout");
-    }
-
-    /** @return the load layout button */
-    public Locator loadLayoutButton() {
-        return page.getByText("Load Layout");
-    }
-
-    /** @return the banner shown after a layout is saved; never healed */
-    public Locator layoutSavedBanner() {
-        return plainPage.getByText("Layout saved");
-    }
-
-    /** @return the change role title */
-    public Locator roleTitle() {
-        return page.getByTestId("change-role");
-    }
-
-    /** @return the log out button */
-    public Locator logOutButton() {
-        return page.getByText("Log out");
-    }
-
-    /** @return the open modal dialog; never healed */
-    public Locator modalBox() {
-        return plainPage.getByTestId("modal-box");
-    }
-
-    /** @return the table body rows; never healed */
-    public Locator tableRows() {
-        return plainPage.locator("tbody tr");
-    }
-
-    /** @return the first notification row; never healed */
-    public Locator firstNotification() {
-        return plainPage.locator("[row-index='0']");
     }
 
     /**
@@ -125,7 +116,7 @@ public class HomePage implements PageComponents {
 
     /**
      * Checks that the home page is shown and ready: the browser page title is {@value #PAGE_TITLE}, its dropdown
-     * button is visible ({@link SharedElements#dropdownButton()}), and the window has finished loading
+     * button is visible ({@link SharedElements#dropdownButton}), and the window has finished loading
      * ({@link SharedElements#waitUntilReady()}). Waits, for example right after sign in.
      *
      * @return this page
@@ -134,7 +125,7 @@ public class HomePage implements PageComponents {
     @Override
     public HomePage verifyDisplayed() {
         CommonActions.assertTitle(page, PAGE_TITLE);
-        CommonActions.assertVisible(shared().dropdownButton(), "the home page's dropdown button");
+        CommonActions.assertVisible(shared().dropdownButton, "the home page's dropdown button");
         shared().waitUntilReady();
         return this;
     }

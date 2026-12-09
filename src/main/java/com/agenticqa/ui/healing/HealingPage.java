@@ -13,12 +13,16 @@ import java.util.Set;
  * A {@link Page} whose {@code locator()} and {@code getBy*()} heal, and everything chained on them, so a page object
  * writes its locators in Java with Playwright's own methods, without a locator file:
  * <pre>
- * private final Page page;        // HealingPage.of(window, healer, "CustomersPage")
+ * private final Page page;
+ * public final Locator searchInput;
  *
- * public Locator searchInput() {
- *     return page.locator("#search-input");
+ * public CustomersPage(Page page, Healer healer) {
+ *     this.page = HealingPage.of(page, healer, this);
+ *     this.searchInput = this.page.locator("#search-input");
  * }
  * </pre>
+ * A locator made in the constructor is named after its field ({@code searchInput} is "search input"); one made
+ * in a method after the method.
  * Every other method ({@code navigate}, {@code waitForLoadState}, {@code keyboard}, ...) is the window's own.
  * When healing is off ({@code healing.enabled=false}) the locators are plain. Frame locators are not healed.
  * <p>
@@ -42,9 +46,26 @@ public final class HealingPage {
      * @return the healing page
      */
     public static Page of(Page page, Healer healer, String owner) {
+        return create(page, healer, owner, null);
+    }
+
+    /**
+     * A page whose locators heal, for a page object: pass {@code this}. The class name is the first part of each
+     * element's key, and a locator kept in one of its fields is named after the field.
+     *
+     * @param page       the window (a plain or healing page)
+     * @param healer     the scenario's healer
+     * @param pageObject the page object, usually {@code this}
+     * @return the healing page
+     */
+    public static Page of(Page page, Healer healer, Object pageObject) {
+        return create(page, healer, pageObject.getClass().getSimpleName(), pageObject);
+    }
+
+    private static Page create(Page page, Healer healer, String owner, Object pageObject) {
         Page window = plain(page);
         return (Page) Proxy.newProxyInstance(HealingPage.class.getClassLoader(), new Class<?>[] {Page.class},
-                new Handler(window, healer, owner));
+                new Handler(window, healer, owner, pageObject));
     }
 
     /**
@@ -66,11 +87,13 @@ public final class HealingPage {
         private final Page window;
         private final Healer healer;
         private final String owner;
+        private final Object pageObject;
 
-        Handler(Page window, Healer healer, String owner) {
+        Handler(Page window, Healer healer, String owner, Object pageObject) {
             this.window = window;
             this.healer = healer;
             this.owner = owner;
+            this.pageObject = pageObject;
         }
 
         @Override
@@ -83,7 +106,7 @@ public final class HealingPage {
             Object result = HealingLocator.invoke(method, window, HealingLocator.plainArguments(args));
             if (FINDERS.contains(method.getName()) && result instanceof Locator locator
                     && Settings.isHealingEnabled()) {
-                return HealingLocator.wrap(locator, window, healer, owner, CallSite.find());
+                return HealingLocator.wrap(locator, window, healer, owner, pageObject, CallSite.find());
             }
             return result;
         }

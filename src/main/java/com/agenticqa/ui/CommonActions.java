@@ -24,7 +24,7 @@ public final class CommonActions {
     private CommonActions() {}
 
     /**
-     * Clicks the help button ({@link SharedElements#helpButton()}), which opens help in a new browser page, and
+     * Clicks the help button ({@link SharedElements#helpButton}), which opens help in a new browser page, and
      * waits until that page has loaded.
      *
      * @param page   the window to click it in
@@ -32,24 +32,24 @@ public final class CommonActions {
      * @return the help page; the window it was opened from stays as it was
      */
     public static Page openHelp(Page page, Healer healer) {
-        Page help = HealingPage.plain(page).waitForPopup(() -> new SharedElements(page, healer).helpButton().click());
+        Page help = HealingPage.plain(page).waitForPopup(() -> new SharedElements(page, healer).helpButton.click());
         help.waitForLoadState();
         return help;
     }
 
     /**
-     * Clicks the keyboard shortcuts button ({@link SharedElements#keyboardShortcutsButton()}).
+     * Clicks the keyboard shortcuts button ({@link SharedElements#keyboardShortcutsButton}).
      *
      * @param page   the window to click it in
      * @param healer this scenario's healer ({@code session.healer()})
      */
     public static void openKeyboardShortcuts(Page page, Healer healer) {
-        new SharedElements(page, healer).keyboardShortcutsButton().click();
+        new SharedElements(page, healer).keyboardShortcutsButton.click();
     }
 
     /**
      * Logs out from the home page, the only page with the log out button: clicks it
-     * ({@link SharedElements#logoutButton()}), then checks that the login page is shown in the home window
+     * ({@link SharedElements#logoutButton}), then checks that the login page is shown in the home window
      * ({@link LoginPage#verifyDisplayed()}): {@code CommonActions.logout(pages.home())}.
      *
      * @param home the home page
@@ -57,7 +57,7 @@ public final class CommonActions {
      * @throws AssertionError if the login page is not shown after log out
      */
     public static LoginPage logout(HomePage home) {
-        home.shared().logoutButton().click();
+        home.shared().logoutButton.click();
         return new LoginPage(home.window(), home.healer()).verifyDisplayed();
     }
 

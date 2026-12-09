@@ -146,13 +146,14 @@ Prefer `grid("Booking")` or `gridIn("bookingsGrid")` in code: it says which grid
 ## Grids with the same columns: pick by container
 
 When both grids show exactly the same columns, no column tells them apart. Pick the grid by the element it is in
-instead. Add that element to the page object as a locator method (for the Price window, `PricePage`):
+instead. Add that element to the page object as a locator field (for the Price window, `PricePage`):
 
 ```java
-/** @return the panel around the Bookings grid */
-public Locator bookingsGrid() {
-    return plainPage.locator("#bookings");
-}
+/** The panel around the Bookings grid. */
+public final Locator bookingsGrid;
+
+// in the constructor
+this.bookingsGrid = this.plainPage.locator("#bookings");
 ```
 
 Then pick it:
@@ -173,7 +174,7 @@ never healed. The name is looked up in the page object the step works on (`windo
 
 | Message | Means | Fix |
 |---|---|---|
-| `PricePage has no locator 'bookingGrid': add a method public Locator bookingGrid() { ... }, or use one of: ...` (IllegalArgumentException) | the current page object has no locator with that name | check the spelling, or add the locator method |
+| `PricePage has no locator 'bookingGrid': add a field public final Locator bookingGrid (set in the constructor), or use one of: ...` (IllegalArgumentException) | the current page object has no locator with that name | check the spelling, or add the locator field |
 | `Expected the grid in 'bookingsGrid' to be shown within 15000 ms, on <url>` | the element has no grid in it (yet), or the locator finds nothing | check the selector; open the tab or panel that shows the grid first |
 | `2 grids in 'bookingsGrid' on <url>: make its locator match the element around one grid only` | the element holds both grids, or the locator finds several elements | make the selector narrower |
 

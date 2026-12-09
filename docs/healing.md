@@ -88,7 +88,7 @@ flowchart TD
 
 ### 1. Resolving a locator (`Healer.resolve`)
 
-Page objects write their locators on a self-healing page (`page.locator("#search-input")`, [`HealingPage`](../src/main/java/com/agenticqa/ui/healing/HealingPage.java)). Nothing is resolved when the locator is created: each action on it (`searchInput().fill(text)`) first calls `Healer.resolve`, then runs on what it found, because the lookup must run against the page as it is now. Calls that may rightly find nothing (`count`, `isVisible`, `isHidden`, `all`, a `waitFor` for HIDDEN) are checked as they are and never start a heal. Locator file entries ([`PageElements`](../src/main/java/com/agenticqa/ui/PageElements.java), used by the grid) go through the same `resolve` via `SmartLocator`. See [locators.md](locators.md).
+Page objects write their locators on a self-healing page (`page.locator("#search-input")`, [`HealingPage`](../src/main/java/com/agenticqa/ui/healing/HealingPage.java)). Nothing is resolved when the locator is created: each action on it (`searchInput.fill(text)`) first calls `Healer.resolve`, then runs on what it found, because the lookup must run against the page as it is now. Calls that may rightly find nothing (`count`, `isVisible`, `isHidden`, `all`, a `waitFor` for HIDDEN) are checked as they are and never start a heal. Locator file entries ([`PageElements`](../src/main/java/com/agenticqa/ui/PageElements.java), used by the grid) go through the same `resolve` via `SmartLocator`. See [locators.md](locators.md).
 
 1. **Healing off.** The plain `page.locator(selector)` is returned. Nothing is captured.
 2. **Already healed in this scenario.** The cached replacement selector is returned at once, so the probe wait is paid only once per element per scenario. The cache lives in the `Healer`, so the next scenario starts clean.
@@ -268,14 +268,17 @@ A locator heals when the page object finds it on its healing `page`, and never w
 ([`CustomersPage`](../src/main/java/com/agenticqa/ui/CustomersPage.java)):
 
 ```java
-public Locator searchInput() { return page.locator("#search-input"); }                       // heals
-public Locator rows()        { return plainPage.locator("#customers-table tr.customer-row"); } // never heals
+public final Locator searchInput;   // set in the constructor:
+public final Locator rows;
 
-searchInput().fill(text);   // finds the element (healing it if needed), then fills it
+this.searchInput = this.page.locator("#search-input");                       // heals
+this.rows = this.plainPage.locator("#customers-table tr.customer-row");      // never heals
+
+searchInput.fill(text);   // finds the element (healing it if needed), then fills it
 ```
 
 - **Key:** `<page class> > <selector>` (`CustomersPage > #search-input`). It names the stored fingerprint, so if you change the selector you start over without a baseline.
-- **Description:** what people read in logs and reports: the locator method's name in words (`searchInput()` is "search input").
+- **Description:** what people read in logs and reports: the field's name in words (`searchInput` is "search input"), or the locator method's for a locator that takes a value.
 - **File:** the page object's line that created the locator (`CustomersPage.java:72`), logged with the heal and written to `heals.jsonl`, so you know what to update.
 - **Suggestion:** the Playwright code to put on that line, the first of `getByTestId`, `getByRole` with its accessible name, `getByLabel`, `getByPlaceholder`, `getByAltText`, `getByTitle`, `getByText` that finds exactly the healed element, else `page.locator("<selector>")`. For example `page.getByPlaceholder("Search by name", new Page.GetByPlaceholderOptions().setExact(true))`. `newSelector` stays the CSS selector the test went on with.
 - **Use it only for elements that are always present:** inputs, buttons, links, headings. Things that can legitimately be missing, such as result rows or the "No customers found." message, go on `plainPage`. Otherwise their absence would start a search for a look-alike, and a wrong element could pass an assertion.
