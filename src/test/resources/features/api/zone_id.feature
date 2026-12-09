@@ -8,7 +8,7 @@ Feature: A zone id set in one step and read in the next steps
   Scenario: Set a unique zone id and read the same zone id in the next step
     Given a unique zone id is set
     When I read the zone id
-    Then the zone id read is the one that was set
+    Then Verify zone id read is the one that was set
 
   # @Sequential wins over the feature's @Parallel: this scenario runs alone, after the parallel ones.
   @Sequential @PRGBATR-1007
@@ -17,5 +17,5 @@ Feature: A zone id set in one step and read in the next steps
     And I save the zone id as "firstZone"
     And a unique zone id is set
     When I read the zone id
-    Then the zone id read is the one that was set
-    And the zone id is not "${firstZone}"
+    Then Verify zone id read is the one that was set
+    And Verify zone id is not "${firstZone}"

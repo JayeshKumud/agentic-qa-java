@@ -7,11 +7,11 @@ window you say which one: by a column that only that grid has.
 ```gherkin
 When I open the Price Booking window
 And I use the grid with column "Header 1"       # the grid that has a Header 1 column
-Then the Price grid is loaded
+Then Verify Price grid is loaded
 When I check the Price grid rows matching
   | Header 1 | Value A |
 And I use the grid with column "Header 2"       # now the other grid
-Then in the grid rows matching, "Header 3" is "Value C"
+Then Verify "Header 3" is "Value C" in grid rows matching
   | Header 2 | Value B |
 ```
 
@@ -43,10 +43,10 @@ error. Now a lookup can only reach the picked grid.
 
 After `I use the grid with column` or `I use the grid in`, **every grid step on that window** works on the picked grid:
 
-- the general grid steps ([`GridSteps`](../src/test/java/com/agenticqa/steps/GridSteps.java)): `the grid is loaded`,
-  `the grid column ... contains ...`, `I check the grid rows matching`, ...
-- the Price grid steps ([`PriceSteps`](../src/test/java/com/agenticqa/steps/PriceSteps.java)): `the Price grid is
-  loaded`, `the Price grid rows matching have ... in column ...`, ...
+- the general grid steps ([`GridSteps`](../src/test/java/com/agenticqa/steps/GridSteps.java)): `Verify grid is loaded`,
+  `Verify grid column ... contains ...`, `I check the grid rows matching`, ...
+- the Price grid steps ([`PriceSteps`](../src/test/java/com/agenticqa/steps/PriceSteps.java)): `Verify Price grid is
+  loaded`, `Verify Price grid rows matching have ... in column ...`, ...
 - the `PricePage` methods those steps call (`elementsInCell`, `verifySelectionShown`, `checkboxesWithPriceDiv`,
   ...), because they use `grid()` too.
 
@@ -160,7 +160,7 @@ Then pick it:
 
 ```gherkin
 When I use the grid in "firstGrid"
-Then the Price grid is loaded
+Then Verify Price grid is loaded
 ```
 
 ```java

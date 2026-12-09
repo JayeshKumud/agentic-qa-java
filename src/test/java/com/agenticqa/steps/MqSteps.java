@@ -101,7 +101,7 @@ public class MqSteps {
     }
 
     /** Waits for a message containing the text, without removing it, and stores it. */
-    @Then("the MQ queue {string} has a message containing {string} within {int} seconds")
+    @Then("Verify MQ queue {string} has a message containing {string} within {int} seconds")
     public void waitForContaining(String queue, String part, int seconds) {
         String text = vars.resolve(part);
         found(mq().waitForMessage(queueName(queue), m -> m.contains(text), seconds * 1000L).orElse(null),
@@ -109,7 +109,7 @@ public class MqSteps {
     }
 
     /** {@code Then the MQ queue "out" has 3 messages}: counts without removing. */
-    @Then("the MQ queue {string} has {int} message(s)")
+    @Then("Verify MQ queue {string} has {int} message(s)")
     public void count(String queue, int expected) {
         assertEquals(mq().count(queueName(queue)), expected, "messages on " + queueName(queue));
     }
@@ -149,8 +149,8 @@ public class MqSteps {
 
     // ------------------------------------------------------------------ checks
 
-    /** {@code Then the MQ message contains "42"}: checks the body of the last message. */
-    @Then("the MQ message contains {string}")
+    /** {@code Then Verify MQ message contains "42"}: checks the body of the last message. */
+    @Then("Verify MQ message contains {string}")
     public void messageContains(String part) {
         String text = vars.resolve(part);
         MqMessage m = context.getMqMessage();
@@ -158,7 +158,7 @@ public class MqSteps {
     }
 
     /** {@code Then the MQ message property "orderId" is "42"}. */
-    @Then("the MQ message property {string} is {string}")
+    @Then("Verify MQ message property {string} is {string}")
     public void messageProperty(String name, String expected) {
         Object value = context.getMqMessage().property(name);
         assertNotNull(value, "MQ message has no property " + name);
@@ -166,13 +166,13 @@ public class MqSteps {
     }
 
     /** {@code Then 3 MQ messages were returned}: size of the last read/browse list. */
-    @Then("{int} MQ message(s) was/were returned")
+    @Then("Verify {int} MQ message(s) was/were returned")
     public void listSize(int expected) {
         assertEquals(context.getMqMessages().size(), expected, "MQ messages returned");
     }
 
     /** {@code Then one of the MQ messages contains "42"}: searches the last read/browse list. */
-    @Then("one of the MQ messages contains {string}")
+    @Then("Verify one of the MQ messages contains {string}")
     public void anyContains(String part) {
         String text = vars.resolve(part);
         Predicate<MqMessage> match = m -> m.contains(text);

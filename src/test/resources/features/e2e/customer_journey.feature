@@ -12,14 +12,14 @@ Feature: Customer journey across the page and the API
     # UI -> stores the customer (id read from the page)
     When I add a customer named "Katherine Johnson" through the form
     # API <- uses the stored id
-    Then the customer can be found by id with status "active"
+    Then Verify customer can be found by id with status "active"
     # API -> stores the updated customer
     When I change the customer status to "inactive"
     # UI <- searches for the stored name and compares the row with the stored customer
     And I search the customers page for that customer
-    Then the results show only that customer with status "inactive"
+    Then Verify results show only that customer with status "inactive"
     # API <- deletes by the stored id
     When I delete the customer
     # UI <- the page no longer shows it
     And I search the customers page for that customer
-    Then the page says no customers were found
+    Then Verify page says no customers were found

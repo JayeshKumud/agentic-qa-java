@@ -260,7 +260,7 @@ Healer ──► console            [HEAL] HEALED …
 
 CI uploads `target/reports/`, `target/healing/` (with the healing report and the updated baseline copy) and `healing/` as the `reports-<suite>` artifact. You can see what healed and how the baseline changed during the run.
 
-Steps can also assert on heals: `no locator was healed` and `the "<description>" locator was healed to "<selector>"`.
+Steps can also assert on heals: `Verify no locator was healed` and `Verify "<description>" locator was healed to "<selector>"`.
 
 ## Using it in a page object
 

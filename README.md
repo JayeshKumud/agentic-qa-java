@@ -193,7 +193,7 @@ Feature: Customer journey
   Scenario: A customer created through the API is shown on the page
     Given a customer named "Name A" exists
     When I search the customers page for that customer
-    Then the results show only that customer with status "active"
+    Then Verify results show only that customer with status "active"
 ```
 
 ### 2. A new API class

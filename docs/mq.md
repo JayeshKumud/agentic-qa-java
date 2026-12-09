@@ -17,8 +17,8 @@ Feature: Item messages
       | itemId | 42                |
       | body    | {"itemId": "42"} |
     And I read the MQ message matching "itemId = '42'" from the MQ queue "out" within 10 seconds
-    Then the MQ message property "itemId" is "42"
-    And the MQ message contains "42"
+    Then Verify MQ message property "itemId" is "42"
+    And Verify MQ message contains "42"
 ```
 
 ## Browse or read
@@ -123,8 +123,8 @@ with the request's id as the correlation id can then be read with
 | Step | What it does |
 |---|---|
 | `When I browse all messages on the MQ queue "out"` | saves every message now on the queue as the message list |
-| `Then the MQ queue "out" has 2 messages` | counts the messages now on the queue (`1 message` also works) |
-| `Then the MQ queue "out" has a message containing "42" within 10 seconds` | checks the queue every 0.5 s until a message body contains the text; saves it as the message |
+| `Then Verify MQ queue "out" has 2 messages` | counts the messages now on the queue (`1 message` also works) |
+| `Then Verify MQ queue "out" has a message containing "42" within 10 seconds` | checks the queue every 0.5 s until a message body contains the text; saves it as the message |
 
 ### Read (messages are removed)
 
@@ -141,10 +141,10 @@ Each read step that reads one message fails if no message arrives within the tim
 
 | Step | Checks |
 |---|---|
-| `Then the MQ message contains "42"` | the body of the saved message |
-| `Then the MQ message property "itemId" is "42"` | a property of the saved message |
-| `Then 2 MQ messages were returned` | the size of the saved message list (`1 MQ message was returned` also works) |
-| `Then one of the MQ messages contains "A-2"` | at least one body in the saved message list contains the text |
+| `Then Verify MQ message contains "42"` | the body of the saved message |
+| `Then Verify MQ message property "itemId" is "42"` | a property of the saved message |
+| `Then Verify 2 MQ messages were returned` | the size of the saved message list (`1 MQ message was returned` also works) |
+| `Then Verify one of the MQ messages contains "A-2"` | at least one body in the saved message list contains the text |
 
 ## Selectors
 

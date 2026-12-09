@@ -57,7 +57,7 @@ public class ZoneSteps {
     }
 
     /** Checks that the zone id read is the one that was set, in the context and in ${zoneId}. */
-    @Then("the zone id read is the one that was set")
+    @Then("Verify zone id read is the one that was set")
     public void sameZoneId() {
         assertTrue(readZoneId != null, "No zone id was read. Add the step: When I read the zone id");
         assertEquals(readZoneId, context.getZoneId(), "zone id in the context");
@@ -65,7 +65,7 @@ public class ZoneSteps {
     }
 
     /** Checks the zone id equals the expected number (may be a ${variable}). */
-    @Then("the zone id should be {string}")
+    @Then("Verify zone id is {string}")
     public void zoneIdIs(String expected) {
         assertEquals(context.getZoneId().longValue(), Long.parseLong(vars.resolve(expected).trim()), "zone id");
     }
@@ -77,7 +77,7 @@ public class ZoneSteps {
     }
 
     /** Checks the zone id differs from a value (may be a ${variable}). */
-    @Then("the zone id is not {string}")
+    @Then("Verify zone id is not {string}")
     public void zoneIdIsNot(String other) {
         assertNotEquals(context.getZoneId().longValue(), Long.parseLong(vars.resolve(other).trim()), "zone id");
     }

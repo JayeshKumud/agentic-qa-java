@@ -17,12 +17,12 @@ Feature: ActiveMQ messages
       {"orderId": "A-2"}
       """
     And I browse all messages on the MQ queue "out"
-    Then 2 MQ messages were returned
-    And the MQ queue "out" has 2 messages
+    Then Verify 2 MQ messages were returned
+    And Verify MQ queue "out" has 2 messages
     When I read all messages from the MQ queue "out"
-    Then 2 MQ messages were returned
-    And one of the MQ messages contains "A-2"
-    And the MQ queue "out" has 0 messages
+    Then Verify 2 MQ messages were returned
+    And Verify one of the MQ messages contains "A-2"
+    And Verify MQ queue "out" has 0 messages
 
   @PRGBATR-1020
   Scenario: Read one specific message by property, correlation id and text
@@ -39,10 +39,10 @@ Feature: ActiveMQ messages
       {"orderId": "99"}
       """
     When I read the MQ message matching "orderId = '42'" from the MQ queue "out" within 10 seconds
-    Then the MQ message property "orderId" is "42"
+    Then Verify MQ message property "orderId" is "42"
     When I read the MQ message with correlation id "CORR-7" from the MQ queue "out" within 10 seconds
-    Then the MQ message contains "7"
-    And the MQ queue "out" has a message containing "99" within 5 seconds
+    Then Verify MQ message contains "7"
+    And Verify MQ queue "out" has a message containing "99" within 5 seconds
     When I read the MQ message containing "99" from the MQ queue "out" within 5 seconds
-    Then the MQ message contains "99"
-    And the MQ queue "out" has 0 messages
+    Then Verify MQ message contains "99"
+    And Verify MQ queue "out" has 0 messages

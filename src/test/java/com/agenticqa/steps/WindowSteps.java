@@ -68,7 +68,7 @@ public class WindowSteps {
     }
 
     /** Checks the Price window is shown and ready, for example after going back to it. */
-    @Then("the Price window is displayed")
+    @Then("Verify Price window is displayed")
     public void priceWindowDisplayed() {
         pages.price().verifyDisplayed();
     }

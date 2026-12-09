@@ -37,7 +37,7 @@ public class UniqueSteps {
     }
 
     /** Checks the transit's registration ids, in order. */
-    @Then("the transit registration ids are {string}")
+    @Then("Verify transit registration ids are {string}")
     public void transitRegIds(String expected) {
         assertEquals(transit.getUniqueRegIds(), Arrays.stream(expected.split(",")).map(String::trim).toList());
     }

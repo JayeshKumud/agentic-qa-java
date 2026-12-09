@@ -65,7 +65,7 @@ public class CustomerApiSteps {
     }
 
     /** Checks GET /customers/{id} returns the customer with this status. */
-    @Then("the customer can be found by id with status {string}")
+    @Then("Verify customer can be found by id with status {string}")
     public void findById(String status) {
         Customer expected = context.getCustomer();
         Customer actual = customerApi().getCustomer(expected.getId()).as(Customer.class);
@@ -76,19 +76,19 @@ public class CustomerApiSteps {
     }
 
     /** Checks that the customer appears in GET /customers. */
-    @Then("the customer appears in the customer list")
+    @Then("Verify customer appears in the customer list")
     public void appearsInList() {
         assertTrue(listedIds().contains(context.getCustomer().getId()), "Customer missing from list");
     }
 
     /** Checks that the customer no longer appears in GET /customers. */
-    @Then("the customer no longer appears in the customer list")
+    @Then("Verify customer no longer appears in the customer list")
     public void absentFromList() {
         assertFalse(listedIds().contains(context.getCustomer().getId()), "Deleted customer still listed");
     }
 
     /** Checks the status code of the last API call. */
-    @Then("the API responds with status {int}")
+    @Then("Verify API responds with status {int}")
     public void responseStatus(int status) {
         Response response = context.getLastResponse();
         assertEquals(response.getStatusCode(), status, response.getBody().asString());

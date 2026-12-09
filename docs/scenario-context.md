@@ -48,7 +48,7 @@ and hook that asks for it in its constructor. The next scenario gets a new one, 
 | Getter / setter | Type | Set by | Read by |
 |---|---|---|---|
 | `getCustomer` / `setCustomer` | `Customer` | API steps (created or updated customer), "I add a customer ... through the form" | API checks, GUI search and row comparison |
-| `getLastResponse` / `setLastResponse` | REST Assured `Response` | every API step | `Then the API responds with status ...`, `DebugInformationCollector` |
+| `getLastResponse` / `setLastResponse` | REST Assured `Response` | every API step | `Then Verify API responds with status ...`, `DebugInformationCollector` |
 | `getNameTag` / `setNameTag` | `String` | `Given {int} customers share a unique name tag` | GUI search for the tag |
 | `getBaseDataPath`, `getScenarioPath` | `String` | `TestDataSetup.putTestDataPaths` | steps that read test data files |
 | `getZoneId` / `setZoneId` | `Long` (null if none) | `Given a unique zone id is set` | zone steps; `teardownData` deletes the zone |

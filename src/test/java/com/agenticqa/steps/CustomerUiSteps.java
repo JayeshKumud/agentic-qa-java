@@ -98,7 +98,7 @@ public class CustomerUiSteps {
     }
 
     /** Checks the results hold exactly the customer, every column correct. */
-    @Then("the results show only that customer with status {string}")
+    @Then("Verify results show only that customer with status {string}")
     public void onlyThatCustomer(String status) {
         Customer expected = context.getCustomer();
         assertThat(pages.customers().rows).hasCount(1);
@@ -110,14 +110,14 @@ public class CustomerUiSteps {
     }
 
     /** Checks the empty-result message and that no rows are shown. */
-    @Then("the page says no customers were found")
+    @Then("Verify page says no customers were found")
     public void noCustomersFound() {
         assertThat(pages.customers().noResultsMessage).hasText("No customers found.");
         assertThat(pages.customers().rows).hasCount(0);
     }
 
     /** Checks the number of rows and the page indicator (for example "Page 1 of 2"). */
-    @Then("the page shows {int} customer(s) and {string}")
+    @Then("Verify page shows {int} customer(s) and {string}")
     public void pageShows(int count, String indicator) {
         assertThat(pages.customers().rows).hasCount(count);
         assertThat(pages.customers().pageIndicator).hasText(indicator);
@@ -140,7 +140,7 @@ public class CustomerUiSteps {
     }
 
     /** Checks an element (by readable name) was healed in this scenario, to this selector. */
-    @Then("the {string} locator was healed to {string}")
+    @Then("Verify {string} locator was healed to {string}")
     public void locatorHealed(String description, String selector) {
         List<HealEvent> heals = session.healEvents();
         assertTrue(heals.stream().anyMatch(h -> h.description().equals(description) && h.newSelector().equals(selector)),
@@ -148,7 +148,7 @@ public class CustomerUiSteps {
     }
 
     /** Checks that nothing was healed in this scenario. */
-    @Then("no locator was healed")
+    @Then("Verify no locator was healed")
     public void nothingHealed() {
         assertTrue(session.healEvents().isEmpty(), "Unexpected heals: " + session.healEvents());
     }

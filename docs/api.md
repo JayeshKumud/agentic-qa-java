@@ -76,15 +76,15 @@ store and read through [`ScenarioContext`](scenario-context.md):
 | Key | Type | Written by | Read by |
 |---|---|---|---|
 | `getCustomer` / `setCustomer` | `Customer` | API steps (created or updated customer), GUI step "I add a customer ... through the form" (id read from the page) | API checks by id, GUI search and row comparison |
-| `getLastResponse` / `setLastResponse` | REST Assured `Response` | every API step | `Then the API responds with status {int}` |
+| `getLastResponse` / `setLastResponse` | REST Assured `Response` | every API step | `Then Verify API responds with status {int}` |
 | `getNameTag` / `setNameTag` | `String` | `Given {int} customers share a unique name tag` | GUI search for the tag |
 
 ```gherkin
 When I add a customer named "Katherine Johnson" through the form     # GUI: stores the customer
-Then the customer can be found by id with status "active"           # API: reads its id
+Then Verify customer can be found by id with status "active"           # API: reads its id
 When I change the customer status to "inactive"                     # API: stores the updated customer
 And I search the customers page for that customer                   # GUI: searches for its name
-Then the results show only that customer with status "inactive"     # GUI: compares the row with it
+Then Verify results show only that customer with status "inactive"     # GUI: compares the row with it
 ```
 
 See `features/e2e/customer_journey.feature`.

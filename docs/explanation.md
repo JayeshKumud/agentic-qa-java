@@ -225,7 +225,7 @@ Steps in a scenario often live in **different classes**. For example, `customers
 ```gherkin
 Given a customer named "Name A" exists                       # CustomerApiSteps
 When I search the customers page for that customer                 # CustomerUiSteps
-Then the results show only that customer with status "active"      # CustomerUiSteps
+Then Verify results show only that customer with status "active"      # CustomerUiSteps
 ```
 
 The first step creates the customer through the API. The next steps, in another class, need to know which customer
@@ -266,7 +266,7 @@ refers to as `${name}`. For example, `zone_id.feature`:
 ```gherkin
 And I save the zone id as "firstZone"
 ...
-And the zone id is not "${firstZone}"
+And Verify zone id is not "${firstZone}"
 ```
 
 The first step saves a value under `firstZone`. Later steps write `${firstZone}` and it is replaced with the value.

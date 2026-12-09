@@ -17,12 +17,12 @@ grid, the column and the values shown.
 ## Columns
 
 ```gherkin
-Then the grid columns are shown
+Then Verify grid columns are shown
   | Name | Email |
 When I resize the grid column "Name" by 40 pixels
 When I resize the grid column "Name" by 200 pixels, up to 250 pixels wide
-Then the grid column "Name" cannot be wider than 250 pixels
-Then the grid column "Name" cannot be narrower than 60 pixels
+Then Verify grid column "Name" cannot be wider than 250 pixels
+Then Verify grid column "Name" cannot be narrower than 60 pixels
 ```
 
 | Java | What it does |
@@ -36,7 +36,7 @@ Then the grid column "Name" cannot be narrower than 60 pixels
 
 ```gherkin
 When I click the filter button of grid column "Name"
-Then verify grid header filter feature
+Then Verify grid header filter feature
   | Time  | Count |
   | 21:01 | 251   |
 ```
@@ -49,7 +49,7 @@ is searched for when the list does not show it), and tree lists (`treeitem`s). J
 ## Sorting
 
 ```gherkin
-Then verify the grid headers sorting functionality
+Then Verify grid headers sorting functionality
   | Id     | Created  | Name | Code    |
   | number | date MDY | text | natural |
 ```

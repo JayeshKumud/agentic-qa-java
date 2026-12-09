@@ -67,20 +67,20 @@ public class GridSteps {
         return windows.current().grid();
     }
 
-    /** Waits until the grid has loaded: {@code Then the grid is loaded}. */
-    @Then("the grid is loaded")
+    /** Waits until the grid has loaded: {@code Then Verify grid is loaded}. */
+    @Then("Verify grid is loaded")
     public void gridIsLoaded() {
         grid().waitUntilLoaded();
     }
 
     /** Checks a column shows a value, waiting for it. */
-    @Then("the grid column {string} contains {string}")
+    @Then("Verify grid column {string} contains {string}")
     public void columnContains(String header, String value) {
         assertTrue(grid().contains(header, value), "grid column '" + header + "' shows '" + value + "'");
     }
 
     /** Checks a column does not show a value, once the grid has loaded. */
-    @Then("the grid column {string} does not contain {string}")
+    @Then("Verify grid column {string} does not contain {string}")
     public void columnDoesNotContain(String header, String value) {
         GridLibrary grid = grid().waitUntilLoaded();
         assertEquals(grid.cell(header, value).count(), 0,
@@ -88,7 +88,7 @@ public class GridSteps {
     }
 
     /** Checks a column shows each value of a one-column table, in any order. */
-    @Then("the grid column {string} shows")
+    @Then("Verify grid column {string} shows")
     public void columnShows(String header, List<String> values) {
         GridLibrary grid = grid().waitUntilLoaded();
         for (String value : values) {
@@ -99,7 +99,7 @@ public class GridSteps {
     /**
      * Checks a cell in the matching row (spaces ignored, numbers by value: 70 is 70.00); the table: column header | value.
      */
-    @Then("in the grid rows matching, {string} is {string}")
+    @Then("Verify {string} is {string} in grid rows matching")
     public void cellInMatchingRowIs(String targetHeader, String expected, Map<String, String> match) {
         for (String actual : grid().values(match, targetHeader)) {
             assertTrue(GridLibrary.sameValue(actual, expected), "'" + targetHeader + "' in the grid rows matching "
@@ -131,7 +131,7 @@ public class GridSteps {
     }
 
     /** Checks the checkbox of the matching rows is ticked. */
-    @Then("the grid rows matching are checked")
+    @Then("Verify grid rows matching are checked")
     public void matchingRowIsChecked(Map<String, String> match) {
         for (Locator checkbox : grid().elements(match, CHECKBOX).all()) {
             assertTrue(checkbox.isChecked(), "every checkbox in the grid rows matching " + match + " is checked");
@@ -139,7 +139,7 @@ public class GridSteps {
     }
 
     /** Checks the checkbox of the matching rows is not ticked. */
-    @Then("the grid rows matching are not checked")
+    @Then("Verify grid rows matching are not checked")
     public void matchingRowIsNotChecked(Map<String, String> match) {
         for (Locator checkbox : grid().elements(match, CHECKBOX).all()) {
             assertFalse(checkbox.isChecked(), "no checkbox in the grid rows matching " + match + " is checked");
@@ -167,7 +167,7 @@ public class GridSteps {
     // ------------------------------------------------------------------------------------- columns (GridActions)
 
     /** Checks every column of the table is shown; fails once, naming all missing ones. */
-    @Then("the grid columns are shown")
+    @Then("Verify grid columns are shown")
     public void columnsShown(List<String> headers) {
         actions().verifyColumnsVisible(headers);
     }
@@ -185,13 +185,13 @@ public class GridSteps {
     }
 
     /** Drags the column past its maximum and checks it stops there. */
-    @Then("the grid column {string} cannot be wider than {int} pixels")
+    @Then("Verify grid column {string} cannot be wider than {int} pixels")
     public void cannotBeWider(String header, int maxWidth) {
         actions().verifyMaxWidth(header, maxWidth);
     }
 
     /** Drags the column past its minimum and checks it stops there. */
-    @Then("the grid column {string} cannot be narrower than {int} pixels")
+    @Then("Verify grid column {string} cannot be narrower than {int} pixels")
     public void cannotBeNarrower(String header, int minWidth) {
         actions().verifyMinWidth(header, minWidth);
     }
@@ -205,7 +205,7 @@ public class GridSteps {
     /**
      * Filters each column (headers in row 1) by the value under it and checks it; fails once, naming every failure.
      */
-    @Then("verify grid header filter feature")
+    @Then("Verify grid header filter feature")
     public void verifyFilters(List<List<String>> table) {
         List<String> headers = table.get(0);
         List<String> values = table.size() > 1 ? table.get(1) : List.of();
@@ -227,7 +227,7 @@ public class GridSteps {
      * Sorts each column both ways and checks it; fails once at the end. An optional second row gives the kinds
      * (number, date, time, text, natural, auto; "date MDY" for month first).
      */
-    @Then("verify the grid headers sorting functionality")
+    @Then("Verify grid headers sorting functionality")
     public void verifySorting(List<List<String>> table) {
         List<String> headers = table.get(0);
         List<String> kinds = table.size() > 1 ? table.get(1) : List.of();
