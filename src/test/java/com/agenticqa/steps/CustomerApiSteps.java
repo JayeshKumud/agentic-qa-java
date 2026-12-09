@@ -1,17 +1,18 @@
 package com.agenticqa.steps;
 
 import com.agenticqa.api.ApiFactory;
-import com.agenticqa.api.ApiClient;
-import com.agenticqa.api.Customer;
-import com.agenticqa.api.CustomerApi;
-import com.agenticqa.api.Payload;
-import com.agenticqa.core.TestData;
+import com.agenticqa.apis.CustomerApi;
+import com.agenticqa.apis.model.Customer;
+import com.agenticqa.core.UniqueData;
 import com.agenticqa.core.TestSession;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.microsoft.playwright.APIResponse;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
+import io.restassured.response.Response;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.List;
 
 import static com.agenticqa.steps.Keys.CUSTOMER;
 import static com.agenticqa.steps.Keys.RESPONSE;
@@ -20,13 +21,15 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
 
 /**
- * Steps for the customers REST API. Names in feature files are made unique per scenario (a random token is
- * appended), so scenarios can run in parallel against the same app; every customer created is deleted afterwards.
+ * Steps for the customers REST API, through {@link CustomerApi} from {@link ApiFactory}. Each step stores what it
+ * created or changed as "the customer" in the scenario's {@link TestSession}, so GUI steps of the same scenario
+ * work on it too. Names are made unique per scenario (a random token is appended), so scenarios can run in
+ * parallel against the same app; every customer created is deleted afterwards.
  */
 public class CustomerApiSteps {
+    private static final Logger logger = LoggerFactory.getLogger(CustomerApiSteps.class);
 
     private final TestSession session;
-    private final CustomerApi customers;
     private final ServiceCleanup cleanup;
 
     /**
@@ -34,11 +37,9 @@ public class CustomerApiSteps {
      *
      * @param session the per-scenario session
      * @param cleanup deletes what the scenario created, after it
-     * @param apis    the per-scenario API client factory
      */
-    public CustomerApiSteps(TestSession session, ServiceCleanup cleanup, ApiFactory apis) {
+    public CustomerApiSteps(TestSession session, ServiceCleanup cleanup) {
         this.session = session;
-        this.customers = apis.getApi(CustomerApi.class);
         this.cleanup = cleanup;
     }
 
@@ -50,13 +51,13 @@ public class CustomerApiSteps {
     @Given("a customer named {string} exists")
     @When("I create a customer named {string}")
     public void createCustomer(String name) {
-        String unique = TestData.uniqueName(name);
-        APIResponse response = customers.create(Payload.empty().set("name", unique).set("email", TestData.emailFor(unique)));
-        session.put(RESPONSE, response);
-        assertEquals(response.status(), 201, "Create failed: " + response.text());
-        Customer customer = CustomerApi.asCustomer(response);
-        cleanup.delete(CustomerApi.SERVICE, CustomerApi.pathOf(customer.id()));
-        session.put(CUSTOMER, customer);
+        String unique = UniqueData.uniqueName(name);
+        Response response = customerApi().postCustomer(new Customer(unique, UniqueData.emailFor(unique)));
+        session.data().put(RESPONSE, response);
+        Customer customer = response.as(Customer.class);
+        deleteAfterScenario(cleanup, customer.getId());
+        session.data().put(CUSTOMER, customer);
+        logger.info("Created {}", customer);
     }
 
     /**
@@ -66,21 +67,20 @@ public class CustomerApiSteps {
      */
     @When("I change the customer status to {string}")
     public void changeStatus(String status) {
-        Customer current = session.get(CUSTOMER);
-        APIResponse response = customers.update(current.id(), Payload.of(current).remove("id").set("status", status));
-        session.put(RESPONSE, response);
-        assertEquals(response.status(), 200, "Update failed: " + response.text());
-        session.put(CUSTOMER, CustomerApi.asCustomer(response));
+        Customer current = session.data().get(CUSTOMER);
+        Customer changed = new Customer(null, current.getName(), current.getEmail(), status);
+        Response response = customerApi().putCustomer(current.getId(), changed);
+        session.data().put(RESPONSE, response);
+        session.data().put(CUSTOMER, response.as(Customer.class));
+        logger.info("Changed customer {} status to {}", current.getId(), status);
     }
 
     /** Deletes the customer. */
     @When("I delete the customer")
     public void deleteCustomer() {
-        Customer current = session.get(CUSTOMER);
-        APIResponse response = customers.deleteById(current.id());
-        session.put(RESPONSE, response);
-        assertEquals(response.status(), 204, "Delete failed: " + response.text());
-        cleanup.cancel(CustomerApi.SERVICE, CustomerApi.pathOf(current.id()));
+        Customer current = session.data().get(CUSTOMER);
+        session.data().put(RESPONSE, customerApi().deleteCustomer(current.getId()));
+        cleanup.cancel(cleanupKey(current.getId()));
     }
 
     /**
@@ -90,26 +90,24 @@ public class CustomerApiSteps {
      */
     @Then("the customer can be found by id with status {string}")
     public void findById(String status) {
-        Customer expected = session.get(CUSTOMER);
-        APIResponse response = customers.getById(expected.id());
-        assertEquals(response.status(), 200, "Get failed: " + response.text());
-        Customer actual = CustomerApi.asCustomer(response);
-        assertEquals(actual.id(), expected.id());
-        assertEquals(actual.name(), expected.name());
-        assertEquals(actual.email(), expected.email());
-        assertEquals(actual.status(), status);
+        Customer expected = session.data().get(CUSTOMER);
+        Customer actual = customerApi().getCustomer(expected.getId()).as(Customer.class);
+        assertEquals(actual.getId(), expected.getId());
+        assertEquals(actual.getName(), expected.getName());
+        assertEquals(actual.getEmail(), expected.getEmail());
+        assertEquals(actual.getStatus(), status);
     }
 
     /** Checks that the customer appears in GET /customers. */
     @Then("the customer appears in the customer list")
     public void appearsInList() {
-        assertTrue(listContains(session.get(CUSTOMER).id()), "Customer missing from list");
+        assertTrue(listedIds().contains(session.data().get(CUSTOMER).getId()), "Customer missing from list");
     }
 
     /** Checks that the customer no longer appears in GET /customers. */
     @Then("the customer no longer appears in the customer list")
     public void absentFromList() {
-        assertFalse(listContains(session.get(CUSTOMER).id()), "Deleted customer still listed");
+        assertFalse(listedIds().contains(session.data().get(CUSTOMER).getId()), "Deleted customer still listed");
     }
 
     /**
@@ -119,22 +117,31 @@ public class CustomerApiSteps {
      */
     @Then("the API responds with status {int}")
     public void responseStatus(int status) {
-        APIResponse response = session.get(RESPONSE);
-        assertEquals(response.status(), status, response.text());
+        Response response = session.data().get(RESPONSE);
+        assertEquals(response.getStatusCode(), status, response.getBody().asString());
     }
 
     /**
-     * Tells whether GET /customers contains a customer id.
+     * Registers a customer for deletion after the scenario. Used by the GUI steps too, for customers added
+     * through the page.
      *
-     * @param id the id to look for
-     * @return true if listed
+     * @param cleanup the scenario's cleanup
+     * @param id      the customer id
      */
-    private boolean listContains(long id) {
-        APIResponse response = customers.list();
-        assertEquals(response.status(), 200, "List failed: " + response.text());
-        for (JsonNode node : ApiClient.json(response)) {
-            if (node.path("id").asLong() == id) return true;
-        }
-        return false;
+    static void deleteAfterScenario(ServiceCleanup cleanup, long id) {
+        cleanup.add(cleanupKey(id), () -> ApiFactory.getApi(CustomerApi.class).deleteCustomer(id));
+    }
+
+    private static String cleanupKey(long id) {
+        return "customer " + id;
+    }
+
+    /** @return the ids in GET /customers */
+    private List<Long> listedIds() {
+        return customerApi().getCustomers().jsonPath().getList("id", Long.class);
+    }
+
+    private CustomerApi customerApi() {
+        return ApiFactory.getApi(CustomerApi.class);
     }
 }

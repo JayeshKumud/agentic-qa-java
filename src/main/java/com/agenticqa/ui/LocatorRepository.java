@@ -13,8 +13,10 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Locators of every page, read from JSON files instead of being written in page objects:
- * {@code src/main/resources/locators/PAGE.json}, for example {@code locators/customers.json}.
+ * Locators read from JSON files, {@code src/main/resources/locators/NAME.json}, for example
+ * {@code locators/grid.json}. Page objects write their locators in Java ({@link com.agenticqa.ui.healing.HealingPage});
+ * locator files are for the grid ({@link GridLibrary}) and for any page object that prefers one
+ * ({@link PageElements}).
  * <p>
  * Each entry maps a name to a selector, either short ({@code "searchInput": "#search-input"}) or as an object:
  * <pre>
@@ -24,11 +26,20 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@code heal} (default true) makes the element a self-healing locator; {@code description} (default: the name)
  * is used in logs and heal reports. Keys starting with {@code _} are ignored, so a file can hold a
  * {@code "_comment"}. A file is read once per JVM and the result is shared by all threads (read-only).
+ * <p>
+ * If there is a {@code locators/common.json}, every file finds its locators by name as if they were in its own
+ * file (optional; the shared elements are in {@link SharedElements}).
  */
 public final class LocatorRepository {
 
     /** Classpath folder of the locator files. */
     public static final String FOLDER = "locators/";
+
+    /**
+     * Name of the file with the locators every page shares, locators/common.json (for example a help button).
+     * {@link #get} looks there when a page's own file has no locator with the name.
+     */
+    public static final String COMMON = "common";
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Map<String, Map<String, Definition>> PAGES = new ConcurrentHashMap<>();
@@ -59,20 +70,29 @@ public final class LocatorRepository {
     }
 
     /**
-     * One locator of a page.
+     * One locator of a page: from the page's own file, or else from {@value #COMMON}.json, the locators every
+     * page shares. A shared locator keeps the key common.NAME, so all pages use one healing fingerprint for it.
      *
      * @param page the page name
      * @param name the locator name
      * @return the definition
-     * @throws IllegalArgumentException if the page has no locator with that name (the message lists the names)
+     * @throws IllegalArgumentException if neither file has a locator with that name (the message lists the names)
      */
     public static Definition get(String page, String name) {
         Definition definition = page(page).get(name);
+        if (definition == null && !COMMON.equals(page)) definition = common().get(name);
         if (definition == null) {
-            throw new IllegalArgumentException("No locator '" + name + "' in " + FOLDER + page + ".json. Locators: "
-                    + page(page).keySet());
+            throw new IllegalArgumentException("No locator '" + name + "' in " + FOLDER + page + ".json or "
+                    + FOLDER + COMMON + ".json. Locators: " + page(page).keySet() + ", common: "
+                    + common().keySet());
         }
         return definition;
+    }
+
+    /** The shared locators of {@value #COMMON}.json, or none if there is no such file (it is optional). */
+    private static Map<String, Definition> common() {
+        if (LocatorRepository.class.getClassLoader().getResource(FOLDER + COMMON + ".json") == null) return Map.of();
+        return page(COMMON);
     }
 
     private static Map<String, Definition> load(String page) {

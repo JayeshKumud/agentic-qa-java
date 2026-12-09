@@ -1,14 +1,12 @@
 package com.agenticqa.steps;
 
 import com.agenticqa.api.ApiFactory;
-import com.agenticqa.api.Customer;
-import com.agenticqa.api.CustomerApi;
-import com.agenticqa.api.Payload;
-import com.agenticqa.core.TestData;
+import com.agenticqa.apis.CustomerApi;
+import com.agenticqa.apis.model.Customer;
+import com.agenticqa.core.UniqueData;
 import com.agenticqa.core.TestSession;
-import com.agenticqa.ui.CustomersPage;
 import com.agenticqa.ui.CustomersPage.CustomerRow;
-import com.agenticqa.ui.PageComponentFactory;
+import com.agenticqa.ui.Pages;
 import com.agenticqa.ui.healing.HealEvent;
 import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.Route;
@@ -20,32 +18,31 @@ import java.util.List;
 
 import static com.agenticqa.steps.Keys.CUSTOMER;
 import static com.agenticqa.steps.Keys.NAME_TAG;
-import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static com.agenticqa.ui.healing.HealingAssertions.assertThat;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
 
 /**
- * Steps for the customers page. Data is usually prepared through the API (fast and reliable) and then checked
- * in the browser; only the behaviour under test goes through the UI.
+ * Steps for the customers page. Data is usually prepared through the API ({@link CustomerApi}, fast and reliable)
+ * and then checked in the browser; only the behaviour under test goes through the UI. GUI and API steps share
+ * "the customer" through the scenario's {@link TestSession} (key {@code Keys.CUSTOMER}).
  */
 public class CustomerUiSteps {
 
     private final TestSession session;
-    private final CustomerApi customers;
     private final ServiceCleanup cleanup;
-    private final PageComponentFactory pages;
+    private final Pages pages;
 
     /**
      * Receives this scenario's objects from PicoContainer.
      *
      * @param session the per-scenario session
      * @param cleanup deletes what the scenario created, after it
-     * @param pages   the per-scenario page factory
-     * @param apis    the per-scenario API client factory
+     * @param pages   the scenario's page objects, each created on first use (API-only scenarios never start a
+     *                browser)
      */
-    public CustomerUiSteps(TestSession session, ServiceCleanup cleanup, PageComponentFactory pages, ApiFactory apis) {
+    public CustomerUiSteps(TestSession session, ServiceCleanup cleanup, Pages pages) {
         this.session = session;
-        this.customers = apis.getApi(CustomerApi.class);
         this.cleanup = cleanup;
         this.pages = pages;
     }
@@ -57,14 +54,14 @@ public class CustomerUiSteps {
      */
     @Given("{int} customers share a unique name tag")
     public void customersWithTag(int count) {
-        String tag = "Batch " + TestData.token();
+        String tag = "Batch " + UniqueData.token();
         for (int i = 1; i <= count; i++) {
             String name = tag + " #" + i;
-            APIResponse response = customers.create(Payload.empty().set("name", name).set("email", TestData.emailFor(name)));
-            assertEquals(response.status(), 201, "Create failed: " + response.text());
-            cleanup.delete(CustomerApi.SERVICE, CustomerApi.pathOf(CustomerApi.asCustomer(response).id()));
+            Customer created = ApiFactory.getApi(CustomerApi.class)
+                    .postCustomer(new Customer(name, UniqueData.emailFor(name))).as(Customer.class);
+            CustomerApiSteps.deleteAfterScenario(cleanup, created.getId());
         }
-        session.put(NAME_TAG, tag);
+        session.data().put(NAME_TAG, tag);
     }
 
     /**
@@ -74,45 +71,45 @@ public class CustomerUiSteps {
      */
     @When("I add a customer named {string} through the form")
     public void addThroughForm(String name) {
-        String unique = TestData.uniqueName(name);
-        String email = TestData.emailFor(unique);
-        page().open().addCustomer(unique, email);
+        String unique = UniqueData.uniqueName(name);
+        String email = UniqueData.emailFor(unique);
+        pages.customers().open().addCustomer(unique, email);
 
-        List<CustomerRow> found = page().search(unique).visibleRows();
+        List<CustomerRow> found = pages.customers().search(unique).visibleRows();
         assertEquals(found.size(), 1, "Expected exactly one row for " + unique);
         CustomerRow row = found.get(0);
-        cleanup.delete(CustomerApi.SERVICE, CustomerApi.pathOf(row.id()));
-        session.put(CUSTOMER, new Customer(row.id(), row.name(), row.email(), row.status()));
+        CustomerApiSteps.deleteAfterScenario(cleanup, row.id());
+        session.data().put(CUSTOMER, new Customer(row.id(), row.name(), row.email(), row.status()));
     }
 
     /** Searches the page for the customer's name. */
     @When("I search the customers page for that customer")
     public void searchForCustomer() {
-        page().open().search(session.get(CUSTOMER).name());
+        pages.customers().open().search(session.data().get(CUSTOMER).getName());
     }
 
     /** Searches the page for the shared name tag. */
     @When("I search the customers page for that tag")
     public void searchForTag() {
-        page().open().search(session.get(NAME_TAG));
+        pages.customers().open().search(session.data().get(NAME_TAG));
     }
 
     /** Searches for a name no customer has. */
     @When("I search the customers page for a name that matches nobody")
     public void searchForNobody() {
-        page().open().search("nobody-" + TestData.token());
+        pages.customers().open().search("nobody-" + UniqueData.token());
     }
 
     /** Goes to the next page of results. */
     @When("I go to the next page")
     public void nextPage() {
-        page().nextPage();
+        pages.customers().nextPage();
     }
 
     /** Goes to the previous page of results. */
     @When("I go to the previous page")
     public void previousPage() {
-        page().previousPage();
+        pages.customers().previousPage();
     }
 
     /**
@@ -122,20 +119,20 @@ public class CustomerUiSteps {
      */
     @Then("the results show only that customer with status {string}")
     public void onlyThatCustomer(String status) {
-        Customer expected = session.get(CUSTOMER);
-        assertThat(page().rows()).hasCount(1);
-        CustomerRow row = page().visibleRows().get(0);
-        assertEquals(row.id(), expected.id().longValue());
-        assertEquals(row.name(), expected.name());
-        assertEquals(row.email(), expected.email());
+        Customer expected = session.data().get(CUSTOMER);
+        assertThat(pages.customers().rows).hasCount(1);
+        CustomerRow row = pages.customers().visibleRows().get(0);
+        assertEquals(row.id(), expected.getId().longValue());
+        assertEquals(row.name(), expected.getName());
+        assertEquals(row.email(), expected.getEmail());
         assertEquals(row.status(), status);
     }
 
     /** Checks the empty-result message and that no rows are shown. */
     @Then("the page says no customers were found")
     public void noCustomersFound() {
-        assertThat(page().noResultsMessage()).hasText("No customers found.");
-        assertThat(page().rows()).hasCount(0);
+        assertThat(pages.customers().noResultsMessage).hasText("No customers found.");
+        assertThat(pages.customers().rows).hasCount(0);
     }
 
     /**
@@ -146,8 +143,8 @@ public class CustomerUiSteps {
      */
     @Then("the page shows {int} customer(s) and {string}")
     public void pageShows(int count, String indicator) {
-        assertThat(page().rows()).hasCount(count);
-        assertThat(page().pageIndicator()).hasText(indicator);
+        assertThat(pages.customers().rows).hasCount(count);
+        assertThat(pages.customers().pageIndicator).hasText(indicator);
     }
 
     /**
@@ -183,22 +180,9 @@ public class CustomerUiSteps {
                 "Expected " + description + " to be healed to " + selector + ", heals were: " + heals);
     }
 
-    /**
-     * Checks that nothing was healed in this sce
-     * nario.
-     */
+    /** Checks that nothing was healed in this scenario. */
     @Then("no locator was healed")
     public void nothingHealed() {
         assertTrue(session.healEvents().isEmpty(), "Unexpected heals: " + session.healEvents());
-    }
-
-    /**
-     * The page object of this scenario, from the factory: created on first use (so API-only scenarios never start
-     * a browser) and the same instance for every later step.
-     *
-     * @return the customers page
-     */
-    private CustomersPage page() {
-        return pages.get(CustomersPage.class);
     }
 }

@@ -1,86 +1,147 @@
 package com.agenticqa.core;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
- * Generates test data that is unique per call, so scenarios running in parallel against the same app never
- * see each other's records, and a search for one scenario's data finds only that data.
- * It also reads test data files from the {@value #FOLDER} folder of the classpath
- * (src/test/resources/testdata).
+ * The data one scenario shares between its steps, GUI and API steps alike (an API step stores the customer it
+ * created, a GUI step reads it), under typed keys ({@link DataKey}):
+ * <pre>
+ * session.data().put(Keys.CUSTOMER, customer);
+ * Customer customer = session.data().get(Keys.CUSTOMER);
+ * session.data().add(Keys.CREATED_INST_MAN, instMan);         // list key
+ * session.data().put(Keys.BASE_UNIQUE, "U1", unique);          // map key
+ * </pre>
+ * Each {@link TestSession} owns one, so it lives and ends with the scenario and parallel scenarios never share
+ * data. Code that PicoContainer does not create reaches it with {@code TestSession.current().data()}.
  */
-public final class TestData {
+public class TestData {
 
-    /** Classpath folder of the test data files. */
-    public static final String FOLDER = "testdata/";
-
-    /** Utility class, not instantiable. */
-    private TestData() {}
+    private final Map<DataKey<?>, Object> store = new HashMap<>();
 
     /**
-     * A short random token.
+     * Stores a value for later steps of the same scenario.
      *
-     * @return 8 lowercase hex characters, for example 3f9a1c2b
+     * @param key   the typed key
+     * @param value the value to keep
+     * @param <T>   the type of the value
      */
-    public static String token() {
-        return UUID.randomUUID().toString().substring(0, 8);
+    public synchronized <T> void put(DataKey<T> key, T value) {
+        store.put(key, value);
     }
 
     /**
-     * A number that no other call returns in this run, even from parallel threads, and that is larger than any
-     * number of earlier runs on this machine (it starts at the current time in milliseconds), for ids such as a
-     * zone id.
+     * Reads a stored value.
      *
-     * @return for example 1762950712345
+     * @param key the typed key
+     * @param <T> the type of the value
+     * @return the stored value
+     * @throws IllegalStateException if nothing was stored under the key in this scenario
      */
-    public static long uniqueNumber() {
-        return NUMBERS.updateAndGet(last -> Math.max(last + 1, System.currentTimeMillis()));
-    }
-
-    private static final AtomicLong NUMBERS = new AtomicLong();
-
-    /**
-     * Makes a readable name unique.
-     *
-     * @param base the readable part, for example "Ada Lovelace"
-     * @return for example "Ada Lovelace 3f9a1c2b"
-     */
-    public static String uniqueName(String base) {
-        return base + " " + token();
-    }
-
-    /**
-     * Derives an email from a (unique) name.
-     *
-     * @param name the name, for example "Ada Lovelace 3f9a1c2b"
-     * @return for example ada-lovelace-3f9a1c2b@example.test
-     */
-    public static String emailFor(String name) {
-        String slug = name.toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
-        return slug + "@example.test";
-    }
-
-    /**
-     * Reads a test data file as text, for example a JSON request body.
-     *
-     * @param path path inside src/test/resources/testdata, for example "customers/new_customer.json"
-     * @return the file content
-     * @throws IllegalArgumentException if the file does not exist
-     */
-    public static String file(String path) {
-        String resource = FOLDER + path.replace('\\', '/').replaceFirst("^/+", "");
-        try (InputStream in = TestData.class.getClassLoader().getResourceAsStream(resource)) {
-            if (in == null) {
-                throw new IllegalArgumentException("Test data file not found on the classpath: " + resource
-                        + " (expected under src/test/resources/" + FOLDER + ")");
-            }
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read test data file " + resource, e);
+    public synchronized <T> T get(DataKey<T> key) {
+        Object value = store.get(key);
+        if (value == null) {
+            throw new IllegalStateException("Nothing stored under key '" + key.name()
+                    + "' in this scenario. Did an earlier step run?");
         }
+        return key.type().cast(value);
+    }
+
+    /**
+     * Tells whether a value is stored.
+     *
+     * @param key the typed key
+     * @param <T> the type of the value
+     * @return true if a value was stored
+     */
+    public synchronized <T> boolean has(DataKey<T> key) {
+        return store.containsKey(key);
+    }
+
+    /**
+     * Adds an item to a list stored under a list key, creating the list on first use:
+     * {@code session.data().add(Keys.CREATED_INST_MAN, instMan)}.
+     *
+     * @param key  a list key, see {@link DataKey#listOf}
+     * @param item the item to add
+     * @param <E>  the type of the list elements
+     * @throws IllegalArgumentException if the item is null
+     */
+    public synchronized <E> void add(DataKey<List<E>> key, E item) {
+        if (item == null) {
+            throw new IllegalArgumentException("Cannot add null to '" + key.name() + "' in this scenario");
+        }
+        @SuppressWarnings("unchecked")
+        List<E> list = (List<E>) store.computeIfAbsent(key, k -> new ArrayList<E>());
+        list.add(item);
+    }
+
+    /**
+     * The items added under a list key, oldest first, as a copy.
+     *
+     * @param key a list key, see {@link DataKey#listOf}
+     * @param <E> the type of the list elements
+     * @return the items, empty if none were added
+     */
+    public synchronized <E> List<E> list(DataKey<List<E>> key) {
+        @SuppressWarnings("unchecked")
+        List<E> list = (List<E>) store.get(key);
+        return list == null ? List.of() : List.copyOf(list);
+    }
+
+    /**
+     * The items added under a list key, for steps that need at least one.
+     *
+     * @param key a list key, see {@link DataKey#listOf}
+     * @param <E> the type of the list elements
+     * @return the items, oldest first, as a copy
+     * @throws IllegalStateException if nothing was added under the key in this scenario
+     */
+    public <E> List<E> requireList(DataKey<List<E>> key) {
+        List<E> list = list(key);
+        if (list.isEmpty()) {
+            throw new IllegalStateException("Nothing was added to '" + key.name()
+                    + "' in this scenario. Did an earlier step run?");
+        }
+        return list;
+    }
+
+    /**
+     * Puts an entry in a map stored under a map key, creating the map on first use. An entry with the same key
+     * is replaced: {@code session.data().put(Keys.BASE_UNIQUE, "U1", unique)}.
+     *
+     * @param key      a map key, see {@link DataKey#mapOf}
+     * @param entryKey the entry's key
+     * @param value    the entry's value
+     * @param <K>      the type of the map keys
+     * @param <V>      the type of the map values
+     * @throws IllegalArgumentException if the entry key or the value is null
+     */
+    public synchronized <K, V> void put(DataKey<Map<K, V>> key, K entryKey, V value) {
+        if (entryKey == null || value == null) {
+            throw new IllegalArgumentException("Cannot put a null key or value in '" + key.name()
+                    + "' in this scenario (key " + entryKey + ", value " + value + ")");
+        }
+        @SuppressWarnings("unchecked")
+        Map<K, V> map = (Map<K, V>) store.computeIfAbsent(key, k -> new LinkedHashMap<K, V>());
+        map.put(entryKey, value);
+    }
+
+    /**
+     * The entries put under a map key, in the order they were first put, as a read-only copy.
+     *
+     * @param key a map key, see {@link DataKey#mapOf}
+     * @param <K> the type of the map keys
+     * @param <V> the type of the map values
+     * @return the entries, empty if none were put in this scenario
+     */
+    public synchronized <K, V> Map<K, V> map(DataKey<Map<K, V>> key) {
+        @SuppressWarnings("unchecked")
+        Map<K, V> map = (Map<K, V>) store.get(key);
+        return map == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(map));
     }
 }

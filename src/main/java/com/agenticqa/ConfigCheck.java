@@ -1,28 +1,21 @@
 package com.agenticqa;
 
 import com.agenticqa.config.EnvConfig;
+import com.agenticqa.config.Settings;
+
+import java.util.TreeSet;
 
 /**
- * Prints the active environment and its effective settings (common.yaml and the environment file merged,
- * placeholders and -D overrides applied; secrets masked):
+ * Prints the active environment and every setting (common.properties and the environment file merged,
+ * placeholders and -D overrides applied):
  * {@code mvn -q exec:java -Dexec.mainClass=com.agenticqa.ConfigCheck -Denv=uat}
  */
 public class ConfigCheck {
 
-    /**
-     * Prints the environment name and the loaded settings.
-     *
-     * @param args not used
-     */
     public static void main(String[] args) {
-        System.out.println("env       : " + EnvConfig.envName());
-        var settings = EnvConfig.get();
-        System.out.println("ui        : " + settings.ui());
-        System.out.println("services  : " + settings.services().keySet().stream()
-                .map(name -> name + "=" + settings.service(name)).toList());
-        System.out.println("endpoints : " + settings.endpoints().keySet());
-        System.out.println("execution : " + settings.execution());
-        System.out.println("cleanup   : " + settings.cleanup());
-        System.out.println("retry     : " + settings.retry());
+        System.out.println("env = " + Settings.getEnvironment());
+        for (String key : new TreeSet<>(EnvConfig.properties().stringPropertyNames())) {
+            System.out.println(key + " = " + Settings.get(key));
+        }
     }
 }

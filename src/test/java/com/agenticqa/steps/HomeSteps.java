@@ -1,20 +1,19 @@
 package com.agenticqa.steps;
 
-import com.agenticqa.ui.HomePage;
-import com.agenticqa.ui.PageComponentFactory;
+import com.agenticqa.ui.Pages;
 import io.cucumber.java.en.When;
 
 /** Steps for the home page. */
 public class HomeSteps {
 
-    private final PageComponentFactory pages;
+    private final Pages pages;
 
     /**
-     * Receives this scenario's page factory from PicoContainer.
+     * Receives the scenario's page objects from PicoContainer.
      *
-     * @param pages the per-scenario page factory
+     * @param pages the scenario's page objects, each created on first use
      */
-    public HomeSteps(PageComponentFactory pages) {
+    public HomeSteps(Pages pages) {
         this.pages = pages;
     }
 
@@ -25,15 +24,6 @@ public class HomeSteps {
      */
     @When("I select the {string} role")
     public void selectRole(String role) {
-        homePage().selectRole(role);
-    }
-
-    /**
-     * The home page of this scenario, from the factory (created on first use, then reused).
-     *
-     * @return the home page
-     */
-    private HomePage homePage() {
-        return pages.get(HomePage.class);
+        pages.home().selectRole(role);
     }
 }

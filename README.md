@@ -6,41 +6,46 @@ scenarios. One scenario can call several REST services, drive a real browser and
 | | |
 |---|---|
 | Language | Java 17, Maven |
-| Browser and HTTP | [Playwright for Java](https://playwright.dev/java/) 1.48 |
+| Browser | [Playwright for Java](https://playwright.dev/java/) 1.48 |
+| API | [REST Assured](https://rest-assured.io/) 5.5, API classes created by `ApiFactory` |
 | BDD | Cucumber 7 (Gherkin feature files), PicoContainer for dependency injection |
 | Runner | TestNG, with scenarios running in parallel and configurable retries |
-| Config | `common.yaml` for shared settings and endpoints, plus one YAML file per environment (dev, test, uat, ci) with `${VAR}` placeholders for URLs, client ids and secrets |
+| Config | `common.properties` for shared settings, plus one properties file per environment (dev, test, uat, ci) with `${VAR}` placeholders for URLs |
 | Reports | Run summary, Cucumber, Allure and Extent |
 | CI | GitHub Actions, one job per test suite |
 
 ## What the framework does
 
-- **Shared and per-environment config.** `config/common.yaml` holds what all environments share (browser,
-  headless, wait times, the endpoint catalog). `dev`, `test`, `uat` and `ci` each have a small YAML file with
-  their URLs and credentials (client id and secret, from environment variables). Choose one with `-Denv=uat`.
+- **Shared and per-environment config.** `config/common.properties` holds what all environments share (browser,
+  headless, wait times). `dev`, `test`, `uat` and `ci` each have a small properties file with their URLs, including
+  the base URL the pages and the API classes use (`Settings.getBaseUrl()`). The default environment is
+  `environment` in common.properties (dev); choose another with `-Denv=uat`.
   See [docs/running-tests.md](docs/running-tests.md).
 - **Parallel or sequential, by tag.** `@Parallel` scenarios run on several threads (4 by default,
   `-Dthreads=N`); `@Sequential` ones run alone, one after the other. Each worker thread keeps one browser, and
-  each scenario gets its own browser context, API context and data store, so scenarios never share state.
+  each scenario gets its own browser context and data store, so scenarios never share state.
 - **A clean slate per run.** Reports, traces and logs of the previous run are deleted before a new run starts,
   and the run's console output is also written to `target/logs/run.log`.
 - **Retries of failed scenarios.** Only the failed scenario runs again, up to `retry.count` times, and only if it
   matches the `retry.tags` expression. A list of scenarios that still failed lets you re-run exactly those.
-- **API and UI work in one scenario.** API calls go through the browser context, so they share cookies and
-  login state with the page. Bridge steps pass a customer created through the API to the UI steps, and back.
-- **Generic HTTP steps.** You can build named requests from JSON files, tables or raw text, change them over
-  many steps (set, remove, deep-merge), send them to any configured service, save values from the response
-  (`${id}`) and use those values in later requests. Endpoints are declared once, one line of YAML each, and
-  called by name (`When I call "customers.get" ...`). In Java, `Payload` builds any body, so no request class
-  or method is needed per endpoint. See [docs/api-requests.md](docs/api-requests.md).
-- **Locators in JSON.** Page objects hold no selectors. They look elements up by name in
-  `locators/<page>.json`. See [docs/locators.md](docs/locators.md).
+- **API and UI work in one scenario.** API steps and GUI steps share data through the scenario's `TestSession`:
+  an API step stores the customer it created as "the customer", and the GUI steps search for it and compare the
+  page with it (and the other way round).
+- **API classes as in the existing framework.** Each service has an API class with a no-argument constructor
+  that reads its base URL with `Settings.getBaseUrl()` and calls the service with REST Assured
+  (`CustomerApi.postCustomer(customer)` returns the `Response`). `ApiFactory.getApi(CustomerApi.class)` creates
+  each API class once and hands out the same instance. Request and response bodies are model classes
+  (`apis/model/Customer`). See [docs/api.md](docs/api.md).
+- **Locators in page objects.** Page objects write their locators in Java with Playwright's own methods, one
+  method per element, on a self-healing page; no locator file. Every page waits until it has finished loading
+  (`shared().waitUntilReady()`). See [docs/locators.md](docs/locators.md) and
+  [docs/page-components.md](docs/page-components.md).
 - **Self-healing locators.** When a selector stops matching (for example, an id is renamed), the framework
   finds the element from a stored fingerprint, keeps the test running and reports the heal so someone
   updates the page object. See [docs/healing.md](docs/healing.md).
 - **Clear reporting.** You get a one-page HTML run summary, **Allure** and **Extent** reports, the full Cucumber
-  reports, a failure screenshot, a Playwright trace and the HTTP call log for every failed scenario, plus a
-  GitHub job summary in CI.
+  reports, a failure screenshot, a Playwright trace and a video for every failed scenario, plus a GitHub job
+  summary in CI.
   See [docs/reporting.md](docs/reporting.md).
 - **Automatic cleanup.** Customers and other resources a scenario creates are deleted after it, whether it
   passed or failed.
@@ -52,33 +57,33 @@ The architecture and the flow of a test run are described in [docs/architecture.
 ```
 agentic-qa-java/
 ├── pom.xml                              dependencies, Surefire config, -Denv / -Dthreads defaults
-├── healing/fingerprints.json            healing baseline (kept in git)
-├── docs/                                architecture, running, API, locators, healing, reporting
+├── healing/fingerprints.<env>.json      healing baseline per environment (kept in git)
+├── docs/                                architecture, running, API classes, locators, healing, reporting
 ├── .github/
 │   ├── workflows/tests.yml              CI: starts the sample app, runs the api and ui suites
 │   └── scripts/job_summary.py           turns run-summary.json into a GitHub job summary
 └── src/
     ├── main/java/com/agenticqa/
-    │   ├── config/                      EnvConfig (loads the YAML), Settings (typed config)
-    │   ├── core/                        TestSession, BrowserPool, DataKey, Variables, JsonPaths, TestData
-    │   ├── api/                         Endpoints, EndpointClient, Payload, ApiClient, ServiceClient,
-    │   │                                CustomerApi, ApiState, ApiCall
-    │   └── ui/                          CustomersPage (page object), LocatorRepository, PageElements
-    │       └── healing/                 SmartLocator, Healer, HealingScorer, Fingerprint(Store), HealEvent
+    │   ├── config/                      EnvConfig (loads the properties), Settings (static getters)
+    │   ├── core/                        TestSession, BrowserPool, DataKey, Variables, UniqueData
+    │   ├── api/                         Api (marker interface), ApiFactory
+    │   └── ui/                          page objects, SharedElements, GridLibrary, LocatorRepository, PageElements
+    │       └── healing/                 HealingPage, HealingLocator, Healer, HealingScorer, Fingerprint(Store), HealEvent
     ├── main/resources/
-    │   ├── config/common.yaml           shared: browser, waits, endpoint catalog, execution, cleanup, retry
-    │   ├── config/env/                  per environment: URLs, client ids and secrets (dev, test, uat, ci)
-    │   └── locators/                    locators, one JSON file per page
+    │   ├── config/common.properties     shared: browser, waits, execution, cleanup, healing, retry
+    │   ├── config/env/                  per environment: UI URL and service base URLs (dev, test, uat, ci)
+    │   └── locators/                    grid.json: the data grid's locators (page objects keep theirs in Java)
     ├── test/java/com/agenticqa/
     │   ├── runner/                      TestRunner (Cucumber + TestNG, parallel), ScenarioRetry
-    │   ├── hooks/Hooks.java             @Before / @After around every scenario
+    │   ├── hooks/TestInitializeHooks.java             @Before / @After around every scenario
+    │   ├── apis/                        API classes (CustomerApi, WebserviceAdapterValidationApi), REST Assured
+    │   │   └── model/                   request and response models (Customer)
     │   ├── steps/                       step definitions and cleanup
     │   ├── reporting/                   RunSummaryPlugin (run summary), ReportSetupPlugin (Allure/Extent)
-    │   └── core/, api/, ui/, config/,   unit tests (JsonPaths, Variables, Payload, Endpoints,
-    │       healing/                     LocatorRepository, Settings, HealingScorer)
-    └── test/resources/                  features/, testdata/, allure.properties, extent.properties
-        ├── features/{api,ui,e2e}/       Gherkin feature files
-        └── testdata/                    JSON payloads used by the steps
+    │   └── core/, api/, ui/, config/,   unit tests (ApiFactory, Variables, TestSession, LocatorRepository,
+    │       healing/                     Settings, HealingScorer)
+    └── test/resources/                  features/, allure.properties, extent.properties
+        └── features/{api,ui,e2e}/       Gherkin feature files
 ```
 
 ## Setup
@@ -110,9 +115,9 @@ mvn -q org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
     -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install chromium"
 ```
 
-On Linux, use `install --with-deps chromium` to also install the system libraries. API scenarios also
-launch a browser, because their HTTP calls go through the browser context to share cookies. If the
-browser is missing, Playwright downloads it on first use.
+On Linux, use `install --with-deps chromium` to also install the system libraries. API-only scenarios never
+start a browser: the API classes call their services directly with REST Assured. If the browser is missing,
+Playwright downloads it on first use.
 
 ### 3. Check the configuration (optional)
 
@@ -130,12 +135,12 @@ This prints the active environment and the settings it will use, with placeholde
 | One suite, by tag | `mvn test -Dcucumber.filter.tags="@api"` |
 | Combined tags | `mvn test -Dcucumber.filter.tags="@ui and not @healing"` |
 | Smoke tests | `mvn test -Dcucumber.filter.tags="@smoke"` |
-| Another environment | `mvn test -Denv=test` or `-Denv=uat` (reads `config/env/<name>.yaml`) |
+| Another environment | `mvn test -Denv=test` or `-Denv=uat` (reads `config/env/<name>.properties`) |
 | More or fewer threads | `mvn test -Dthreads=8` (`-Dthreads=1` runs one scenario at a time) |
 | Retry failed scenarios | `mvn test -Dretry.count=2 -Dretry.tags="@ui"` (default: the `retry` section of the env file) |
 | Re-run what failed last time | `mvn test -Dcucumber.features=@target/reports/failed-scenarios.txt` |
 | Allure HTML report | `mvn allure:report` after the run (`mvn allure:serve` opens it) |
-| Point one service elsewhere | `mvn test -Dservices.customers.baseUrl=http://localhost:9000` |
+| Point the run elsewhere | `mvn test -Dui.baseUrl=http://localhost:9000` |
 | Unit tests only | `mvn test -Dtest='*Test'` |
 
 The environment can also be set with the `ENV` environment variable. The default is `dev`, which shows the
@@ -167,86 +172,69 @@ described in [docs/running-tests.md](docs/running-tests.md).
 | `target/artifacts/videos/*.webm` | Video of each failed scenario (`ui.video`: failed, always or off) |
 | `target/artifacts/traces/*.zip` | Playwright trace of each failed scenario. Open it with `npx playwright show-trace <zip>` or at <https://trace.playwright.dev> |
 | `target/healing/heals.jsonl` | One line per healed locator |
-| `target/logs/run.log` | Everything the run printed: API calls, browser launches, token requests, errors |
+| `target/logs/run.log` | Everything the run printed: SLF4J log lines (API calls with status, created customers, cleanup, uniques), browser launches, errors. Format and level: `src/test/resources/simplelogger.properties` |
 
 ## Writing tests
 
 ### 1. A scenario using existing steps
 
-Most new tests need no Java. Add a `.feature` file under `src/test/resources/features/<area>/` and tag it:
+Most new tests need no Java. Add a `.feature` file under `src/test/resources/features/<area>/` and tag it.
+API and GUI steps can be mixed; they share "the customer" through the scenario's `TestSession`:
 
 ```gherkin
-@api
-Feature: Orders
+@ui @e2e
+Feature: Customer journey
 
-  Scenario: Create a customer from a file and change it before sending
-    Given a new "c" request from "customers/new_customer.json"
-    And the "c" request field "status" is set to "inactive"
-    When I send the "c" request as POST to "/customers" on the "customers" service
-    Then the "c" response status is 201
-    And I save the "c" response field "id" as "id"
-    And "/customers/${id}" on the "customers" service is deleted after the scenario
-    When I send GET "/customers/${id}" to the "customers" service as "read"
-    Then the "read" response field "status" is "inactive"
+  Scenario: A customer created through the API is shown on the page
+    Given a customer named "Ada Lovelace" exists
+    When I search the customers page for that customer
+    Then the results show only that customer with status "active"
 ```
 
-The full list of generic steps, path syntax (`a.b[0]`, `items[]`, `items[-1]`), typed values (`json:3`) and
-variables (`{unique}`, `${name}`) is in [docs/api-requests.md](docs/api-requests.md).
+### 2. A new API class
 
-### 2. A new service
+Write an API class in `src/test/java/com/agenticqa/apis/`, in the same style as `CustomerApi`:
 
-Add it to every environment file. The steps then address it by name:
+```java
+public class OrderApi implements Api {
+    private final String baseUrl;
+    private final String ordersPath;
 
-```yaml
-services:
-  orders:
-    baseUrl: http://127.0.0.1:8001
-    timeoutMs: 30000          # optional, defaults to api.timeoutMs
-    headers:
-      X-Api-Key: change-me    # sent with every request
+    public OrderApi() {
+        this.baseUrl = Settings.getBaseUrl();
+        this.ordersPath = "/orders";
+    }
+
+    public Response postOrder(Object orderToPost) {
+        Response response = RestAssured.given()
+                .header("Accept", "*/*")
+                .contentType(ContentType.JSON)
+                .body(orderToPost)
+                .post(baseUrl + ordersPath);
+        if (response.getStatusCode() != 201) {
+            Assert.fail("Error posting Order. Status code: " + response.getStatusCode()
+                    + " : " + response.getBody().asString());
+        }
+        return response;
+    }
+}
 ```
 
-If it needs a login, add its credentials there too, as placeholders (never the real secret):
-
-```yaml
-    auth:
-      type: oauth2                              # none, oauth2 (client credentials), basic or bearer
-      tokenUrl: ${UAT_AUTH_URL}
-      clientId: ${UAT_ORDERS_CLIENT_ID}
-      clientSecret: ${UAT_ORDERS_CLIENT_SECRET}
-```
-
-Then declare its endpoints once, under `endpoints:` in `src/main/resources/config/common.yaml` (paths are the
-same in every environment), one line each:
-
-```yaml
-endpoints:
-  orders:
-    service: orders
-    endpoints:
-      create: { method: POST, path: /orders, body: orders/new_order.json }
-      get:    { method: GET,  path: "/orders/{id}" }
-```
-
-Feature files call them by name (`When I call "orders.get" as "read" with:` plus a table of path parameters),
-and Java code uses `apis.getApi(EndpointClient.class).call("orders.create", Payload.file("orders/new_order.json").set(...))`
-or passes a request POJO (`call("orders.create", new OrderRequest(...))`). No client class or method is needed
-per endpoint. See
-[docs/api-requests.md](docs/api-requests.md#endpoint-catalog-call-endpoints-by-name).
+Steps get it with `ApiFactory.getApi(OrderApi.class)`. Request and response bodies are model classes in
+`apis/model/`. See [docs/api.md](docs/api.md).
 
 ### 3. A new page
 
-1. Put its locators in `src/main/resources/locators/<page>.json`:
-   ```json
-   { "searchInput": { "selector": "#search-input", "description": "search input" },
-     "rows":        { "selector": "#customers-table tr.customer-row", "heal": false } }
+1. Create a page object in `src/main/java/com/agenticqa/ui/` that implements `PageComponents`, with one field
+   per element, set in the constructor on a self-healing page (`this.page = HealingPage.of(page, healer, this)`):
+   ```java
+   this.searchInput = this.page.locator("#search-input");                       // heals
+   this.rows = this.plainPage.locator("#customers-table tr.customer-row");      // never heals
    ```
-   Elements heal by default. Use `"heal": false` for elements that can legitimately be missing (result rows,
-   empty states).
-2. Create a page object in `src/main/java/com/agenticqa/ui/` with `new PageElements(page, healer, "<page>")` and
-   use elements by name: `el.get("searchInput").fill(text)`. Steps call page object methods and never use
-   selectors themselves. See [docs/locators.md](docs/locators.md).
-3. Commit `healing/fingerprints.json` after the first green run, because it is the baseline healing compares against.
+   Use `plainPage` for elements that can legitimately be missing (result rows, empty states). End its
+   `verifyDisplayed()` with `shared().waitUntilReady()`.
+2. Steps call page object methods and never use selectors themselves. See [docs/locators.md](docs/locators.md).
+3. Commit `healing/fingerprints.<env>.json` after the first green local run, because it is the baseline healing compares against. Pipeline runs never write it; see [docs/healing.md](docs/healing.md).
 
 ### 4. New step definitions
 
@@ -256,22 +244,29 @@ PicoContainer creates one instance per scenario:
 ```java
 public class OrderSteps {
     private final TestSession session;
-    private final ApiState api;
+    private final ServiceCleanup cleanup;
 
-    public OrderSteps(TestSession session, ApiState api) {
+    public OrderSteps(TestSession session, ServiceCleanup cleanup) {
         this.session = session;
-        this.api = api;
+        this.cleanup = cleanup;
+    }
+
+    @When("I place an order")
+    public void placeOrder() {
+        Order order = ApiFactory.getApi(OrderApi.class).postOrder(new Order(...)).as(Order.class);
+        session.data().put(Keys.ORDER, order);                                   // later GUI or API steps read it
+        cleanup.add("order " + order.getId(), () -> ApiFactory.getApi(OrderApi.class).deleteOrder(order.getId()));
     }
 }
 ```
 
-To share data between step classes, use `session.put(key, value)` / `session.get(key)` with a typed `DataKey`
-(see `steps/Keys.java`). Register anything the scenario creates for cleanup.
+To share data between step classes, use `session.data().put(key, value)` / `session.data().get(key)` with a typed `DataKey`
+(see `steps/Keys.java` and [docs/keys.md](docs/keys.md)). Register anything the scenario creates for cleanup.
 
 ### 5. A new environment
 
-Copy `src/main/resources/config/env/test.yaml` to `<name>.yaml`, change the URLs (or the variable names) and run
-with `-Denv=<name>`. Reference secrets as `${NAME}` instead of writing them in the file.
+Copy `src/main/resources/config/env/test.properties` to `<name>.properties`, change the URLs (or the variable names) and run
+with `-Denv=<name>`.
 
 ## CI
 
@@ -293,9 +288,15 @@ To add a suite, add its tag to `matrix.suite`.
 | Document | Contents |
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | Layers, components, the scenario lifecycle and the workflow from start to finish |
-| [docs/running-tests.md](docs/running-tests.md) | common.yaml and environment files, credentials, wait times, @Parallel / @Sequential, cleanup before a run, retries, re-running failed scenarios |
-| [docs/api-requests.md](docs/api-requests.md) | Named requests, payload editing, chaining, services, all HTTP steps |
-| [docs/api-steps.md](docs/api-steps.md) | How the API steps work inside: wiring, shared state, the life of a request, cleanup, adding steps |
-| [docs/locators.md](docs/locators.md) | Locators in JSON files and how page objects use them |
-| [docs/healing.md](docs/healing.md) | How self-healing locators and fingerprints work |
+| [docs/running-tests.md](docs/running-tests.md) | common.properties and environment files, wait times, @Parallel / @Sequential, cleanup before a run, retries, re-running failed scenarios |
+| [docs/api.md](docs/api.md) | API classes, ApiFactory, models, sharing data with GUI steps, cleanup |
+| [docs/keys.md](docs/keys.md) | Sharing data with `Keys`: why, the keys there are, `of` / `listOf` / `mapOf`, use in steps and other classes |
+| [docs/mq.md](docs/mq.md) | ActiveMQ steps and `MqUtil`: settings, browse vs read, send/read/check steps, selectors, `Keys.MQ_MESSAGE` |
+| [docs/multiple-grids.md](docs/multiple-grids.md) | Several grids on one page: `I use the grid with column "..."`, `I use the grid in "..."`, `grid("column")`, `gridIn("container")`, `root()`, how long a choice lasts, errors, limits |
+| [docs/grid-checks.md](docs/grid-checks.md) | Grid header checks: columns shown and resized, header filters ((Select All), search, tree lists), sorting by number, date, time, text or natural order |
+| [docs/windows.md](docs/windows.md) | Windows: `current`, `switchToWindow`, `open`, `switchTo`, `window`, `makeCurrent`, `GenericPage` |
+| [docs/base-unique.md](docs/base-unique.md) | Base uniques: `TestSession.put(Keys.BASE_UNIQUE, ...)` compared with the old static ThreadLocal `setBaseUniqueMap` |
+| [docs/page-components.md](docs/page-components.md) | Page objects per scenario: `TestSession.pageComponent` line by line, why a `Supplier`, `type.cast`, `synchronized`, and where the pages end |
+| [docs/locators.md](docs/locators.md) | Locators written in page objects, and the grid's locator file |
+| [docs/healing.md](docs/healing.md) | How self-healing locators and fingerprints work: one baseline per environment, code suggestions, the healing report |
 | [docs/reporting.md](docs/reporting.md) | Every report (run summary, Allure, Extent, Cucumber), attachment and CI artifact |

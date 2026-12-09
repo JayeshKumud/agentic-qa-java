@@ -16,6 +16,10 @@ import java.util.Set;
 public final class HealingScorer {
 
     private static final double TAG = 1, ID = 3, NAME = 3, TYPE = 1, PLACEHOLDER = 2, ARIA = 2, TEXT = 2, CLASSES = 1;
+    /** What getBy* locators find by. */
+    private static final double TEST_ID = 3, LABEL = 2, ALT = 2, TITLE = 2, ROLE = 1;
+    /** What stays when ids and names change: the name a user reads, and where the element is. */
+    private static final double ACCESSIBLE_NAME = 3, CONTAINER = 2;
 
     /** Utility class, not instantiable. */
     private HealingScorer() {}
@@ -39,6 +43,14 @@ public final class HealingScorer {
         part = words(ARIA, expected.ariaLabel(), candidate.ariaLabel());   total += part[0]; matched += part[1];
         part = words(TEXT, expected.text(), candidate.text());             total += part[0]; matched += part[1];
         part = sets(CLASSES, expected.classes(), candidate.classes());     total += part[0]; matched += part[1];
+        part = words(TEST_ID, expected.testId(), candidate.testId());      total += part[0]; matched += part[1];
+        part = words(LABEL, expected.label(), candidate.label());          total += part[0]; matched += part[1];
+        part = words(ALT, expected.alt(), candidate.alt());                total += part[0]; matched += part[1];
+        part = words(TITLE, expected.title(), candidate.title());          total += part[0]; matched += part[1];
+        part = exact(ROLE, expected.role(), candidate.role());             total += part[0]; matched += part[1];
+        part = words(ACCESSIBLE_NAME, expected.accessibleName(), candidate.accessibleName());
+        total += part[0]; matched += part[1];
+        part = words(CONTAINER, expected.container(), candidate.container()); total += part[0]; matched += part[1];
 
         return total == 0 ? 0 : matched / total;
     }

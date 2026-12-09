@@ -15,10 +15,12 @@
     <cucumber.version>7.20.1</cucumber.version>
     <testng.version>7.10.2</testng.version>
     <jackson.version>2.17.2</jackson.version>
+    <restassured.version>5.5.0</restassured.version>
     <allure.version>2.29.0</allure.version>
     <extent.adapter.version>1.14.0</extent.adapter.version>
-    <!-- overridable: mvn test -Denv=test -Dthreads=8 -->
-    <env>dev</env>
+    <activemq.version>5.18.6</activemq.version>
+    <!-- overridable: mvn test -Denv=test -Dthreads=8; empty env = the environment: value of config/common.yaml -->
+    <env></env>
     <threads>4</threads>
   </properties>
 
@@ -33,16 +35,18 @@
       <artifactId>jackson-databind</artifactId>
       <version>${jackson.version}</version>
     </dependency>
-    <dependency>
-      <groupId>com.fasterxml.jackson.dataformat</groupId>
-      <artifactId>jackson-dataformat-yaml</artifactId>
-      <version>${jackson.version}</version>
-    </dependency>
-    <!-- Cucumber tag expressions, used by Settings.Retry to choose which scenarios may be retried -->
+    <!-- Cucumber tag expressions, used by Settings.retryAppliesTo to choose which scenarios may be retried -->
     <dependency>
       <groupId>io.cucumber</groupId>
       <artifactId>tag-expressions</artifactId>
       <version>6.1.0</version>
+    </dependency>
+    <!-- Logging: classes log with SLF4J (LoggerFactory.getLogger(X.class)); slf4j-simple prints the lines,
+         formatted by src/test/resources/simplelogger.properties, and RunLog copies them into target/logs/run.log -->
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-api</artifactId>
+      <version>2.0.13</version>
     </dependency>
     <dependency>
       <groupId>org.slf4j</groupId>
@@ -81,11 +85,30 @@
       <version>${extent.adapter.version}</version>
       <scope>test</scope>
     </dependency>
+    <!-- REST Assured: used by the API classes in the style of the existing framework (Api, ApiFactory) -->
+    <dependency>
+      <groupId>io.rest-assured</groupId>
+      <artifactId>rest-assured</artifactId>
+      <version>${restassured.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <!-- ActiveMQ client (OpenWire, javax.jms): MqUtil reads, browses and sends queue messages -->
+    <dependency>
+      <groupId>org.apache.activemq</groupId>
+      <artifactId>activemq-client</artifactId>
+      <version>${activemq.version}</version>
+    </dependency>
+    <!-- ActiveMQ HTTP(S) transport: lets MqUtil connect to http:// and https:// broker URLs -->
+    <dependency>
+      <groupId>org.apache.activemq</groupId>
+      <artifactId>activemq-http</artifactId>
+      <version>${activemq.version}</version>
+    </dependency>
     <dependency>
       <groupId>org.testng</groupId>
       <artifactId>testng</artifactId>
       <version>${testng.version}</version>
-      <scope>test</scope>
+      <!-- no test scope: page objects in src/main use org.testng.Assert -->
     </dependency>
   </dependencies>
 

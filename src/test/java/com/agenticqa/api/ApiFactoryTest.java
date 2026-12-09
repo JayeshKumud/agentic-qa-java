@@ -1,35 +1,33 @@
 package com.agenticqa.api;
 
-import com.agenticqa.core.TestSession;
+import com.agenticqa.apis.CustomerApi;
 import org.testng.annotations.Test;
 
-import static org.testng.Assert.assertNotSame;
+import java.util.concurrent.CompletableFuture;
+
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.expectThrows;
 
-/** ApiFactory without a browser: creating a client does not open a context, only calling it does. */
+/** ApiFactory as in the existing framework: one instance per API class for the whole run. No service is called. */
 public class ApiFactoryTest {
 
-    /** A client without the (TestSession) constructor. */
-    public static class NoSessionApi implements Api {
-        public NoSessionApi() {}
+    /** An API class without a no-argument constructor. */
+    public static class NeedsArgumentApi implements Api {
+        public NeedsArgumentApi(String name) {}
     }
 
     @Test
-    public void sameClientWithinAScenarioNewOneInTheNext() {
-        ApiFactory scenarioOne = new ApiFactory(new TestSession()); // PicoContainer does this once per scenario
-        CustomerApi first = scenarioOne.getApi(CustomerApi.class);
-        assertSame(scenarioOne.getApi(CustomerApi.class), first, "reused within the scenario");
-
-        ApiFactory scenarioTwo = new ApiFactory(new TestSession());
-        assertNotSame(scenarioTwo.getApi(CustomerApi.class), first, "the next scenario gets its own client");
+    public void sameInstanceForTheWholeRunAndEveryThread() throws Exception {
+        CustomerApi first = ApiFactory.getApi(CustomerApi.class);
+        assertSame(ApiFactory.getApi(CustomerApi.class), first);
+        assertSame(CompletableFuture.supplyAsync(() -> ApiFactory.getApi(CustomerApi.class)).get(), first,
+                "shared across threads");
     }
 
     @Test
-    public void failsClearlyWithoutTheSessionConstructor() {
-        ApiFactory apis = new ApiFactory(new TestSession());
-        IllegalStateException e = expectThrows(IllegalStateException.class, () -> apis.getApi(NoSessionApi.class));
-        assertTrue(e.getMessage().contains("needs a public constructor (TestSession session)"), e.getMessage());
+    public void failsClearlyWithoutANoArgumentConstructor() {
+        RuntimeException e = expectThrows(RuntimeException.class, () -> ApiFactory.getApi(NeedsArgumentApi.class));
+        assertTrue(e.getMessage().startsWith("Unable to create api instance: "), e.getMessage());
     }
 }

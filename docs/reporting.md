@@ -24,6 +24,8 @@ Everything is local files under `target/`. No reporting server is involved.
 | `target/artifacts/traces/<time>_<scenario>_<thread>.zip` | `TestSession.close` | Playwright trace, **failed scenarios only**. |
 | `target/artifacts/videos/<time>_<scenario>_<thread>.webm` | `TestSession.close` | Video of the page, by `ui.video`: **failed scenarios only** (default), `always` or `off`. Its path is attached to the report as `video`. |
 | `target/healing/heals.jsonl` | `Healer` | One JSON line per healed locator (see [healing.md](healing.md)). |
+| `target/healing/healing-report.html` / `.json` | `HealingReportPlugin` | **Self-healing report**: locators to update with the Playwright code to put in the page object, expected heals (`@healing`), every heal with its score, and the fingerprints the run added or changed (see [healing.md](healing.md)). |
+| `target/healing/fingerprints.<env>.updated.json` | `FingerprintStore` | Pipeline runs only (`CI` set): the updated baseline, to accept with `AcceptFingerprints`. |
 | `target/surefire-reports/` | Maven Surefire | Plain TestNG results, including unit tests such as `HealingScorerTest`. |
 | console | `pretty` plugin, `Healer`, `RunSummaryPlugin` | Steps as they run, `[HEAL]` lines, `Trace saved: …`, and the final `[REPORT]` line. |
 
@@ -51,7 +53,6 @@ flowchart TD
         S2 --> S3["Healer records HealEvents<br/>prints [HEAL], appends heals.jsonl"]
         S2 --> S4["@After hook"]
         S4 --> A1["attach 'self-healing' (text)<br/>if anything healed"]
-        S4 --> A5["attach 'api-calls' (text)<br/>if failed and HTTP calls were made"]
         S4 --> A2["attach 'failure-screenshot' (PNG)<br/>if failed and a page was opened"]
         S4 --> A3["session.close(failed):<br/>save trace zip if failed"]
         A3 --> A4["attach 'trace' (path text)"]
@@ -59,7 +60,7 @@ flowchart TD
 
     A1 & A2 & A4 -->|EmbedEvent| P["RunSummaryPlugin<br/>(listens to Cucumber events)"]
     S2 -->|TestCaseStarted / Finished| P
-    A1 & A2 & A4 & A5 --> C["cucumber.html / cucumber.json"]
+    A1 & A2 & A4 --> C["cucumber.html / cucumber.json"]
 
     P -->|TestRunFinished| R1["run-summary.html"]
     P --> R2["run-summary.json"]
@@ -86,20 +87,47 @@ Each close step is wrapped separately, so a cleanup error can never hide the rea
 
 To open a trace: `npx playwright show-trace "<path>"`, or drag the zip onto <https://trace.playwright.dev>.
 
-### The `@After` hook ([`Hooks`](../src/test/java/com/agenticqa/hooks/Hooks.java))
+### The hooks ([`TestInitializeHooks`](../src/test/java/com/agenticqa/hooks/TestInitializeHooks.java))
 
-The hook runs after every scenario, in this order, and attaches evidence with `scenario.attach(data, mediaType, name)`:
+Adapted from the existing framework's `TestInitializeHooks`. `@Before` hooks run lowest order first, `@After`
+hooks highest order first:
+
+| Hook | Order | What it does |
+|---|---|---|
+| `bindSession` | `@Before` 1 | starts the scenario clock, binds the `TestSession` to the thread |
+| `checkTags` | `@Before` 2 | logs the tags; a tag containing `@MUTED` skips the scenario (`SkipException`); otherwise the first tag starting with `@PRGBATR-` must be `@PRGBATR-` plus 4 to 6 digits, or the scenario fails |
+| `setUpBaseData` | `@Before` 3 | creates `TestDataSetup` (placeholder) |
+| `afterStep` | `@AfterStep` | a screenshot after every step of a scenario that opened a page, named after the scenario |
+| `attachHealsAndFailureScreenshot` | `@After` 7 | the attachments below, while the page is still open |
+| `collectDebugInformation` | `@After` 6 | on failure, `DebugInformationCollector`: page URL and title, last API response, attached to Allure as `debug-info` |
+| `saveVideo` | `@After` 5 | on failure with a page, closes the browser context first, so the video is complete |
+| `closeBrowser` | `@After` 4 | `session.close(failed)`; a kept trace zip and video are attached as paths, and as files to Allure. `close` also deletes this scenario's raw recording in `target/artifacts/videos/recording` (never the whole folder: parallel scenarios share it) |
+| `ServiceCleanup.cleanUp` | `@After` 2 | deletes the test data registered by the steps, newest first |
+| `teardownData` | `@After` 1 | deletes the zone in `Keys.ZONE_ID` (not for `@TelephoneInstructions`) with `UnitManagerApi` / `EnergyProfileCalculatorApi` (placeholders), then records the result in `testExecutionMap` |
+
+[`JsonReporter`](../src/test/java/com/agenticqa/reporting/JsonReporter.java) (a Cucumber plugin) turns
+`testExecutionMap` into `target/reports/test-execution-summary.json` when the run finishes. `TestRunner.afterSuite`
+publishes the reports in the pipeline (`ArtifactoryPublisher`, `AllurePublisher`: placeholders), adds their URLs
+and prints the summary. `TestRunner`'s static block also registers `ExtentReportLogFilter` and
+`AllureReportLogFilter`, which log every REST Assured request and response in the Extent step and as Allure
+attachments.
+
+**Placeholders.** `FeatureAwareManager` (runs every scenario), `ArtifactoryPublisher`, `AllurePublisher`,
+`UnitManagerApi`, `EnergyProfileCalculatorApi` and `TestDataSetup` keep the names of the company classes but do
+nothing except log a warning. Paste the real code into them.
+
+Attachments of `attachHealsAndFailureScreenshot` and `closeBrowser`, made with `scenario.attach(data, mediaType, name)`:
 
 | Attachment name | Media type | When | Content |
 |---|---|---|---|
 | `self-healing` | `text/plain` | at least one locator healed | `Locators healed - update the locator file (src/main/resources/locators):` followed by one `HealEvent.summary()` per line |
-| `api-calls` | `text/plain` | scenario failed **and** made HTTP calls | every call in order: method, URL, status, time, request and response body (cut to 4000 characters each); see [api-requests.md](api-requests.md) |
 | `failure-screenshot` | `image/png` | scenario failed **and** a page was opened (`session.hasPage()`) | full-page screenshot. If it fails, the error is ignored so the real failure stays visible. |
 | `trace` | `text/plain` | a trace zip was saved (failure with a browser context) | absolute path of the zip |
+| `video` | `text/plain` | a video was kept (`ui.video`) | absolute path of the webm |
 
-The `hasPage()` check makes sure the hook never opens a browser only to take a screenshot of an API-only scenario.
+The `hasPage()` check makes sure the hooks never open a browser only to take a screenshot of an API-only scenario.
 
-**The attachment names are a contract.** `RunSummaryPlugin` recognises the `trace` and `self-healing` attachments by name, and images by their `image/` media type. If you rename an attachment in the hook, change the plugin too.
+**The attachment names are a contract.** `RunSummaryPlugin` recognises the `trace` and `self-healing` attachments by name, and keeps only the image named `failure-screenshot` (the step screenshots stay in the other reports). If you rename an attachment in the hook, change the plugin too.
 
 ## 2. Per run: `RunSummaryPlugin`
 
@@ -175,7 +203,7 @@ At the end of every run:
 ## Allure and Extent
 
 Both are standard Cucumber plugins, so every scenario, step, tag and attachment from the hooks (screenshot,
-`api-calls`, `self-healing`, trace path) appears in them with no extra code. Both handle parallel scenarios.
+`self-healing`, trace and video paths) appears in them with no extra code. Both handle parallel scenarios.
 
 ### Allure
 
@@ -257,6 +285,6 @@ Then open `target/reports/run-summary.html` or `target/reports/extent/index.html
 
 ## Extending
 
-- **New evidence for every scenario** (for example console logs or a HAR file): attach it in `Hooks.after` with a distinct name. It appears in `cucumber.html` automatically. To show it in the run summary, add a branch for that name in `RunSummaryPlugin.onEmbed`, add a field to `ScenarioResult`, and render it in `failureCard` or `json`.
+- **New evidence for every scenario** (for example console logs or a HAR file): attach it in `TestInitializeHooks.closeBrowser` with a distinct name. It appears in `cucumber.html` automatically. To show it in the run summary, add a branch for that name in `RunSummaryPlugin.onEmbed`, add a field to `ScenarioResult`, and render it in `failureCard` or `json`.
 - **New fields for CI:** add them in `RunSummaryPlugin.json` first, then read them in `job_summary.py`. The JSON file is the only interface between the two.
 - **Another report** (Xray, ReportPortal, …): add its Cucumber plugin to `@CucumberOptions.plugin`, as was done for Allure and Extent. The existing reports keep working next to it.

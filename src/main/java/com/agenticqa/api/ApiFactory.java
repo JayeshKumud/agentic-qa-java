@@ -1,80 +1,56 @@
 package com.agenticqa.api;
 
-import com.agenticqa.core.TestSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.InvocationTargetException;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Creates the API clients of one scenario and hands out the same instance on every call. Step classes receive it
- * from PicoContainer, like {@link TestSession} and {@code PageComponentFactory}:
+ * Creates API classes and hands out the same instance on every call, in the style of the existing framework:
  * <pre>
- * public OrderSteps(ApiFactory apis) {
- *     this.customers = apis.getApi(CustomerApi.class);
- * }
+ * Response response = ApiFactory.getApi(CustomerApi.class).postCustomer(body);
  * </pre>
- * A client is created on first use, through its {@code (TestSession)} constructor, with the scenario's session,
- * so it shares the browser's cookies, records its calls in the scenario's call log and uses the scenario's
- * environment settings. Creating a client does not start a browser; its first call does.
- * <p>
- * PicoContainer creates one factory per scenario and gives every step class of that scenario the same one, then
- * discards it. The clients are therefore scenario-scoped, not shared by the whole run: each one holds its
- * scenario's session, so a client kept for the whole run would send the next scenario's calls through a closed
- * browser context and into the wrong call log. No ThreadLocal or cleanup in the hooks is needed.
- * <p>
- * {@link ServiceClient} is not created here: it needs a service name as well, so code keeps creating it with
- * {@code new ServiceClient(session, "orders")}.
+ * An API class is created on first use through its no-argument constructor and kept for the whole run, shared
+ * by every scenario and thread. That is safe because an {@link Api} holds only final settings (base URL, paths)
+ * and no per-scenario state.
  */
 public class ApiFactory {
+    private static final Logger logger = LoggerFactory.getLogger(ApiFactory.class);
 
-    private final TestSession session;
-    private final Map<Class<? extends Api>, Api> createdApis = new HashMap<>();
+    private ApiFactory() {}
 
-    /**
-     * Receives this scenario's session from PicoContainer.
-     *
-     * @param session the per-scenario session
-     */
-    public ApiFactory(TestSession session) {
-        this.session = session;
-    }
+    static private final List<Api> createdApis = new CopyOnWriteArrayList<>();
 
     /**
-     * The API client of a type, created on first use in this scenario.
+     * The instance of an API class, created on first use.
      *
-     * @param apiToCreate the client class, for example CustomerApi.class
-     * @param <T>         the client type
-     * @return the scenario's instance of that client
-     * @throws IllegalStateException if the client cannot be created
+     * @param apiToCreate the API class, for example CustomerApi.class
+     * @param <T>         the API type
+     * @return the shared instance of that API class
+     * @throws RuntimeException if the class cannot be created (no public no-argument constructor, or it failed)
      */
-    public synchronized <T extends Api> T getApi(Class<T> apiToCreate) {
-        Api existing = createdApis.get(apiToCreate);
-        if (existing != null) return apiToCreate.cast(existing);
-
-        T api = create(apiToCreate);
-        createdApis.put(apiToCreate, api);
-        return api;
-    }
-
-    /**
-     * Calls the client's {@code (TestSession)} constructor with the scenario's session.
-     *
-     * @param apiToCreate the client class
-     * @param <T>         the client type
-     * @return the new client
-     */
-    private <T extends Api> T create(Class<T> apiToCreate) {
-        try {
-            return apiToCreate.getConstructor(TestSession.class).newInstance(session);
-        } catch (NoSuchMethodException e) {
-            throw new IllegalStateException(apiToCreate.getSimpleName()
-                    + " needs a public constructor (TestSession session)", e);
-        } catch (InvocationTargetException e) {
-            throw new IllegalStateException("The constructor of " + apiToCreate.getSimpleName() + " failed: "
-                    + e.getCause(), e.getCause());
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Unable to create api instance: " + apiToCreate.getName(), e);
+    public static <T extends Api> T getApi(Class<T> apiToCreate) {
+        for (Api api : createdApis) {
+            if (api.getClass().equals(apiToCreate)) {
+                return apiToCreate.cast(api);
+            }
         }
+
+        T apiInstance;
+
+        try {
+
+            apiInstance = apiToCreate.getDeclaredConstructor().newInstance();
+            createdApis.add(apiInstance);
+            logger.info("Created api instance: {}", apiToCreate.getSimpleName());
+
+        } catch (InstantiationException | IllegalAccessException | IllegalArgumentException | InvocationTargetException
+                 | NoSuchMethodException | SecurityException e) {
+            throw new RuntimeException("Unable to create api instance: " + apiToCreate.getName(), e);
+        }
+
+        return apiInstance;
     }
 }

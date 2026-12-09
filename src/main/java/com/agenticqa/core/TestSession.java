@@ -1,11 +1,10 @@
 package com.agenticqa.core;
 
-import com.agenticqa.api.ApiCall;
-import com.agenticqa.config.EnvConfig;
 import com.agenticqa.config.Settings;
+import com.agenticqa.ui.PageComponents;
+import com.agenticqa.ui.healing.ElementLookup;
 import com.agenticqa.ui.healing.HealEvent;
 import com.agenticqa.ui.healing.Healer;
-import com.microsoft.playwright.APIRequestContext;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Page;
@@ -14,32 +13,35 @@ import com.microsoft.playwright.Video;
 import com.microsoft.playwright.assertions.PlaywrightAssertions;
 
 import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
- * Everything one scenario needs while it runs: the browser page, the API access and a typed store for sharing data
- * between steps. Cucumber's PicoContainer creates one instance per scenario and injects it into every step class,
- * so parallel scenarios never share a browser or data.
+ * Everything one scenario needs while it runs: the browser page, the self-healing engine, and the data its steps
+ * share ({@link #data()}, GUI and API steps alike). Trace and video files are handled by {@link ScenarioArtifacts}. Cucumber's
+ * PicoContainer creates one instance per scenario and injects it into every step class, so parallel scenarios
+ * never share a browser or data.
  * <p>
- * The page and the API calls come from the same browser context, so they share cookies and login state.
- * The context is created lazily, the first time a step asks for the page or the API, in the browser of the
- * current worker thread ({@link BrowserPool}); closing the session closes the context, not the browser.
+ * The browser context is created lazily, the first time a step asks for the page, in the browser of the current
+ * worker thread ({@link BrowserPool}), so API-only scenarios never start a browser. Closing the session closes the
+ * context, not the browser. API calls do not go through the session: API classes ({@code ApiFactory}) call their
+ * services directly with REST Assured.
  * <p>
  * Thread safety: a scenario runs on one thread from its first hook to its last, and nothing in a session is
  * shared with other scenarios, so parallel scenarios are isolated by construction.
  */
 public class TestSession {
 
-    private static final DateTimeFormatter FILE_STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
-
-    /** Where Playwright writes videos while recording; kept videos are copied to target/artifacts/videos. */
-    private static final Path VIDEO_RECORDING_DIR = Paths.get("target", "artifacts", "videos", "recording");
+    /**
+     * The session of the scenario running on each thread. It points to the session PicoContainer created (TestInitializeHooks
+     * binds it before every scenario, {@link #close} removes it), so static code and injected code see the same
+     * session. It is the only ThreadLocal of the session: per-scenario data lives in the session's own fields and
+     * store, so nothing else has to be cleared.
+     */
+    private static final ThreadLocal<TestSession> CURRENT = new ThreadLocal<>();
 
     /**
      * Files the session kept when it closed.
@@ -49,23 +51,17 @@ public class TestSession {
      */
     public record SavedFiles(Path trace, Path video) {}
 
-    private final Settings settings = EnvConfig.get();
-    private final Map<DataKey<?>, Object> store = new HashMap<>();
-    private final List<ApiCall> apiCalls = new ArrayList<>();
+    private final TestData data = new TestData();
+    private final Map<Class<? extends PageComponents>, PageComponents> pageComponents = new HashMap<>();
+    /** Per window: the column that picks its grid ({@link #useGrid}); no entry = the window's only grid. */
+    private final Map<Page, String> gridColumns = new IdentityHashMap<>();
+    /** Per window: the locator name of the container that picks its grid ({@link #useGridIn}). */
+    private final Map<Page, String> gridContainers = new IdentityHashMap<>();
 
     private BrowserContext context;
     private Page page;
     private Healer healer;
     private String scenarioName = "scenario";
-
-    /**
-     * Settings of the active environment.
-     *
-     * @return the typed settings
-     */
-    public Settings settings() {
-        return settings;
-    }
 
     /**
      * Remembers the scenario name; it is used to name the trace file when the scenario fails.
@@ -74,6 +70,15 @@ public class TestSession {
      */
     public void scenarioName(String name) {
         this.scenarioName = name;
+    }
+
+    /**
+     * The data this scenario's steps share, under typed keys: {@code session.data().put(Keys.CUSTOMER, customer)}.
+     *
+     * @return this scenario's test data
+     */
+    public TestData data() {
+        return data;
     }
 
     /**
@@ -101,7 +106,7 @@ public class TestSession {
      * @return this scenario's healer
      */
     public synchronized Healer healer() {
-        if (healer == null) healer = new Healer(settings.healing());
+        if (healer == null) healer = new Healer();
         return healer;
     }
 
@@ -115,71 +120,161 @@ public class TestSession {
     }
 
     /**
-     * API access that shares cookies with the browser. Requests need the full URL (api.baseUrl plus the path),
-     * because the underlying context is configured with the UI base URL.
+     * The last element lookups of this scenario, oldest first (see {@link Healer#lookups()}).
      *
-     * @return the API request context of this scenario
+     * @return an unmodifiable list, empty if no page object looked up an element
      */
-    public synchronized APIRequestContext api() {
-        return context().request();
+    public synchronized List<ElementLookup> elementLookups() {
+        return healer == null ? List.of() : healer.lookups();
     }
 
     /**
-     * Adds an HTTP call to this scenario's call log. Called by every API client.
-     *
-     * @param call the finished call
+     * Makes this the current session of this thread, so {@link #current()} finds it. TestInitializeHooks calls it before every
+     * scenario; {@link #close} undoes it.
      */
-    public synchronized void recordApiCall(ApiCall call) {
-        apiCalls.add(call);
+    public void bindToCurrentThread() {
+        CURRENT.set(this);
     }
 
     /**
-     * HTTP calls of this scenario so far, oldest first.
+     * The session of the scenario running on this thread, for code that PicoContainer does not create (static
+     * helpers, listeners, page factories). Injected classes can keep receiving the session in their constructor;
+     * both are the same object.
      *
-     * @return a copy of the call log
+     * @return the current session
+     * @throws IllegalStateException if no scenario is running on this thread
      */
-    public synchronized List<ApiCall> apiCalls() {
-        return List.copyOf(apiCalls);
-    }
-
-    /**
-     * Stores a value for later steps of the same scenario.
-     *
-     * @param key   the typed key
-     *
-     * @param value the value to keep
-     * @param <T>   the type of the value
-     */
-    public <T> void put(DataKey<T> key, T value) {
-        store.put(key, value);
-    }
-
-    /**
-     * Reads a stored value.
-     *
-     * @param key the typed key
-     * @param <T> the type of the value
-     * @return the stored value
-     * @throws IllegalStateException if nothing was stored under the key in this scenario
-     */
-    public <T> T get(DataKey<T> key) {
-        Object value = store.get(key);
-        if (value == null) {
-            throw new IllegalStateException("Nothing stored under key '" + key.name()
-                    + "' in this scenario. Did an earlier step run?");
+    public static TestSession current() {
+        TestSession session = CURRENT.get();
+        if (session == null) {
+            throw new IllegalStateException("No scenario is running on this thread. TestSession.current() works"
+                    + " inside a scenario, after TestInitializeHooks.bindSession has bound the session, and only on the scenario's thread.");
         }
-        return key.type().cast(value);
+        return session;
     }
 
     /**
-     * Tells whether a value is stored.
+     * The browser page of the scenario running on this thread, opened on first use.
      *
-     * @param key the typed key
-     * @param <T> the type of the value
-     * @return true if a value was stored
+     * @return the current scenario's page
+     * @throws IllegalStateException if no scenario is running on this thread
      */
-    public <T> boolean has(DataKey<T> key) {
-        return store.containsKey(key);
+    public static Page currentPage() {
+        return current().page();
+    }
+
+    /**
+     * The scenario's page object of a type, created with {@code create} on first use and reused after that.
+     * Used by {@code PageComponentsFactory}; the pages are dropped with the session.
+     *
+     * @param type   the page class, for example HomePage.class
+     * @param create creates the page when this scenario has none of that type yet
+     * @param <T>    the page type
+     * @return the scenario's instance of that page
+     */
+    public synchronized <T extends PageComponents> T pageComponent(Class<T> type, Supplier<T> create) {
+        PageComponents existing = pageComponents.get(type);
+        if (existing == null) {
+            existing = create.get();
+            pageComponents.put(type, existing);
+        }
+        return type.cast(existing);
+    }
+
+    /**
+     * Stores a page object that was created elsewhere, for example the page of a window the app opened, so
+     * {@code pages.get(type)} returns it from now on (replacing an earlier one of that type).
+     *
+     * @param type the page class, for example PricePage.class
+     * @param page the page object
+     * @param <T>  the page type
+     * @return the page object
+     */
+    public synchronized <T extends PageComponents> T putPageComponent(Class<T> type, T page) {
+        pageComponents.put(type, page);
+        return page;
+    }
+
+    /**
+     * The page object of a type, if this scenario has one already; never creates one.
+     *
+     * @param type the page class
+     * @param <T>  the page type
+     * @return the page object, or null
+     */
+    public synchronized <T extends PageComponents> T knownPageComponent(Class<T> type) {
+        return type.cast(pageComponents.get(type));
+    }
+
+    /**
+     * Makes {@code grid()} of every page object on this window the grid with this column, for windows with several
+     * grids (the step "I use the grid with column ..."). The choice belongs to the window: other windows keep
+     * theirs, and it ends with the scenario.
+     *
+     * It replaces a container chosen with {@link #useGridIn}.
+     *
+     * @param window the window
+     * @param column the header text of a column only that grid has; null = the window's only grid again
+     */
+    public synchronized void useGrid(Page window, String column) {
+        gridContainers.remove(window);
+        if (column == null) gridColumns.remove(window);
+        else gridColumns.put(window, column);
+    }
+
+    /**
+     * Makes {@code grid()} of every page object on this window the grid in a container, for windows whose grids no
+     * column tells apart (the step "I use the grid in ..."). The container is a locator name in the locator file of
+     * the page object asking. It replaces a column chosen with {@link #useGrid}; the choice belongs to the window,
+     * like a column.
+     *
+     * @param window        the window
+     * @param containerName the locator name of the element the grid is in, for example "bookingsGrid"; null = the
+     *                      window's only grid again
+     */
+    public synchronized void useGridIn(Page window, String containerName) {
+        gridColumns.remove(window);
+        if (containerName == null) gridContainers.remove(window);
+        else gridContainers.put(window, containerName);
+    }
+
+    /**
+     * @param window the window
+     * @return the container locator name chosen with {@link #useGridIn} for that window, or null
+     */
+    public synchronized String gridContainer(Page window) {
+        return gridContainers.get(window);
+    }
+
+    /**
+     * The grid container chosen for a window in the scenario running on this thread, for
+     * {@code PageComponents.grid()}.
+     *
+     * @param window the window
+     * @return the container's locator name, or null if none was chosen or no scenario is running on this thread
+     */
+    public static String chosenGridContainer(Page window) {
+        TestSession session = CURRENT.get();
+        return session == null ? null : session.gridContainer(window);
+    }
+
+    /**
+     * @param window the window
+     * @return the column chosen with {@link #useGrid} for that window, or null for its only grid
+     */
+    public synchronized String gridColumn(Page window) {
+        return gridColumns.get(window);
+    }
+
+    /**
+     * The grid column chosen for a window in the scenario running on this thread, for {@code PageComponents.grid()}.
+     *
+     * @param window the window
+     * @return the column, or null if none was chosen or no scenario is running on this thread
+     */
+    public static String chosenGridColumn(Page window) {
+        TestSession session = CURRENT.get();
+        return session == null ? null : session.gridColumn(window);
     }
 
     /**
@@ -198,107 +293,57 @@ public class TestSession {
      * page object created later inherits them.
      */
     private void startBrowser() {
-        Settings.Ui ui = settings.ui();
-        Browser browser = BrowserPool.browser(ui);
-        boolean maximized = BrowserPool.maximized(ui);
+        Browser browser = BrowserPool.browser();
+        boolean maximized = BrowserPool.maximized();
+        int width = Settings.getViewportWidth();
+        int height = Settings.getViewportHeight();
         Browser.NewContextOptions options = new Browser.NewContextOptions()
-                .setBaseURL(ui.baseUrl())
-                .setIgnoreHTTPSErrors(ui.ignoreHttpsErrors());
+                .setBaseURL(Settings.getBaseUrl())
+                .setIgnoreHTTPSErrors(Settings.isIgnoreHttpsErrors());
+        if (!Settings.getPermissions().isEmpty()) {
+            options.setPermissions(Settings.getPermissions()); // no Allow/Block prompt, also in new windows
+        }
         if (maximized) {
             options.setViewportSize(null); // the page uses the real, maximized window size
         } else {
-            options.setViewportSize(ui.viewport().width(), ui.viewport().height());
+            options.setViewportSize(width, height);
         }
-        if (ui.recordsVideo()) {
-            options.setRecordVideoDir(VIDEO_RECORDING_DIR);
+        if (Settings.recordsVideo()) {
+            options.setRecordVideoDir(ScenarioArtifacts.VIDEO_RECORDING_DIR);
             if (!maximized) {
-                options.setRecordVideoSize(ui.viewport().width(), ui.viewport().height()); // full size, not scaled down
+                options.setRecordVideoSize(width, height); // full size, not scaled down
             }
         }
         context = browser.newContext(options);
-        Settings.Waits waits = ui.waits();
-        context.setDefaultTimeout(waits.actionMs());
-        context.setDefaultNavigationTimeout(waits.navigationMs());
-        PlaywrightAssertions.setDefaultAssertionTimeout(waits.assertionMs()); // assertThat would otherwise use 5 s
+        context.setDefaultTimeout(Settings.getActionMs());
+        context.setDefaultNavigationTimeout(Settings.getNavigationMs());
+        PlaywrightAssertions.setDefaultAssertionTimeout(Settings.getAssertionMs()); // assertThat would otherwise use 5 s
         context.tracing().start(new Tracing.StartOptions()
                 .setScreenshots(true).setSnapshots(true).setSources(false));
     }
 
     /**
      * Stops tracing (the zip is kept only when the scenario failed) and closes the context. The page's video is
-     * kept when {@code ui.video} is always, or failed and the scenario failed; otherwise it is deleted. The
-     * browser stays open for the next scenario on this thread.
+     * kept when {@code ui.video} is always, or failed and the scenario failed; its raw recording is always
+     * deleted ({@link ScenarioArtifacts}). The browser stays open for the next scenario on this thread.
      * Each close is attempted separately so cleanup never hides the real test result.
      *
      * @param failed true if the scenario failed
      * @return the kept trace and video; both null if nothing was kept (passed, or no browser was started)
      */
     public synchronized SavedFiles close(boolean failed) {
-        Path trace = null;
-        if (context != null) {
-            try {
-                if (failed) {
-                    Path file = artifactFile("traces", ".zip");
-                    context.tracing().stop(new Tracing.StopOptions().setPath(file));
-                    System.out.println("Trace saved: " + file);
-                    trace = file;
-                } else {
-                    context.tracing().stop();
-                }
-            } catch (RuntimeException ignored) {
-                // best effort
-            }
-        }
-        Video video = null;
-        try {
-            if (page != null) video = page.video(); // null when video is off
-        } catch (RuntimeException ignored) {
-            // best effort
-        }
+        ScenarioArtifacts artifacts = new ScenarioArtifacts(scenarioName);
+        Path trace = context == null ? null : artifacts.stopTrace(context, failed);
+        Video video = ScenarioArtifacts.videoOf(page);
         quietly(() -> { if (context != null) context.close(); }); // closing finishes writing the video
-        Path keptVideo = video == null ? null : keepOrDelete(video, failed);
+        Path keptVideo = artifacts.keepVideo(video, failed);
         context = null;
         page = null;
+        pageComponents.clear();
+        gridColumns.clear();
+        gridContainers.clear();
+        if (CURRENT.get() == this) CURRENT.remove(); // the next scenario on this thread cannot see this one
         return new SavedFiles(trace, keptVideo);
-    }
-
-    /**
-     * Copies a finished video to target/artifacts/videos when it is to be kept, then deletes the recording.
-     *
-     * @param video  the page's video
-     * @param failed true if the scenario failed
-     * @return the kept video file, or null if none was kept
-     */
-    private Path keepOrDelete(Video video, boolean failed) {
-        Path kept = null;
-        if (failed || settings.ui().video().equals("always")) {
-            try {
-                Path file = artifactFile("videos", ".webm");
-                video.saveAs(file);
-                System.out.println("Video saved: " + file);
-                kept = file;
-            } catch (RuntimeException ignored) {
-                // best effort
-            }
-        }
-        quietly(video::delete); // the recording under videos/recording
-        return kept;
-    }
-
-    /**
-     * Path of a file of this scenario, for example
-     * target/artifacts/traces/2026-11-09_14-05-09_create-and-find-a-customer_TestNG-1.zip
-     *
-     * @param folder    the folder under target/artifacts, for example traces or videos
-     * @param extension the file extension with its dot, for example .zip
-     * @return the file path
-     */
-    private Path artifactFile(String folder, String extension) {
-        String slug = scenarioName.toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
-        // thread name keeps the files of parallel (or retried) scenarios with the same name apart
-        String thread = Thread.currentThread().getName().replaceAll("[^A-Za-z0-9]+", "-");
-        return Paths.get("target", "artifacts", folder,
-                LocalDateTime.now().format(FILE_STAMP) + "_" + slug + "_" + thread + extension);
     }
 
     /**

@@ -1,6 +1,7 @@
 package com.agenticqa.ui;
 
 import com.agenticqa.ui.healing.Healer;
+import com.agenticqa.ui.healing.HealingPage;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 
@@ -11,24 +12,58 @@ import java.util.List;
  * Page object of the customers page ("/"): search form, results table, pagination and the add-customer form.
  * Steps talk to this class and never use selectors themselves.
  * <p>
- * The selectors live in {@code src/main/resources/locators/customers.json}, not in this class: a changed id is
- * fixed in that file, and elements are looked up by name when they are used ({@code el.get("searchInput")}).
- * Elements marked to heal there are self-healing locators; the result rows and the empty-result message can
- * legitimately be absent, so they are plain locators.
+ * Its locators are written here, one field each (a method for one that takes a value), on a self-healing page ({@link HealingPage}): a changed id is
+ * fixed in this class, and the self-healing scenarios rename ids to show a heal. The result rows and the
+ * empty-result message can legitimately be absent, so they are on {@code plainPage}, which never heals.
  * <p>
  * Every action that reloads the page (search, add, paging) waits for the new page to finish loading, so the
  * next read never sees the old document.
  */
-public class CustomersPage implements PageComponent {
+public class CustomersPage implements PageComponents {
 
     /** Rows shown per page by the sample app. */
     public static final int PAGE_SIZE = 5;
 
-    /** Name of the locator file, locators/customers.json. */
-    public static final String LOCATORS = "customers";
+    /** The browser page title (the tab) of the customers page. */
+    public static final String PAGE_TITLE = "Customer Management";
 
+    /** The window; its locators heal. */
     private final Page page;
-    private final PageElements el;
+
+    /** The same window; its locators never heal. */
+    private final Page plainPage;
+
+    private final Healer healer;
+
+    /** The search input. */
+    public final Locator searchInput;
+
+    /** The search button. */
+    public final Locator searchButton;
+
+    /** The new customer name input. */
+    public final Locator newCustomerName;
+
+    /** The new customer email input. */
+    public final Locator newCustomerEmail;
+
+    /** The add customer button. */
+    public final Locator addCustomerButton;
+
+    /** The next page link. */
+    public final Locator nextPageLink;
+
+    /** The previous page link. */
+    public final Locator previousPageLink;
+
+    /** The "Page X of Y" text. */
+    public final Locator pageIndicator;
+
+    /** Rows of the results table, for assertions such as hasCount; may be none, so never healed. */
+    public final Locator rows;
+
+    /** The "No customers found." cell, shown when nothing matches; may rightly be missing, so never healed. */
+    public final Locator noResultsMessage;
 
     /**
      * Wraps the scenario's browser page.
@@ -37,23 +72,53 @@ public class CustomersPage implements PageComponent {
      * @param healer this scenario's healer
      */
     public CustomersPage(Page page, Healer healer) {
-        this.page = page;
-        this.el = new PageElements(page, healer, LOCATORS);
+        this.page = HealingPage.of(page, healer, this);
+        this.plainPage = HealingPage.plain(page);
+        this.healer = healer;
+        this.searchInput = this.page.locator("#search-input");
+        this.searchButton = this.page.locator("#search-button");
+        this.newCustomerName = this.page.locator("#new-customer-name");
+        this.newCustomerEmail = this.page.locator("#new-customer-email");
+        this.addCustomerButton = this.page.locator("#add-customer-button");
+        this.nextPageLink = this.page.locator("#next-page-link");
+        this.previousPageLink = this.page.locator("#prev-page-link");
+        this.pageIndicator = this.page.locator("#page-indicator");
+        this.rows = this.plainPage.locator("#customers-table tr.customer-row");
+        this.noResultsMessage = this.plainPage.locator("#no-results");
     }
 
-    /** @return the title of the browser page */
     @Override
-    public String getTitle() {
-        return page.title();
+    public Page window() {
+        return plainPage;
+    }
+
+    @Override
+    public Healer healer() {
+        return healer;
     }
 
     /**
-     * Opens the page.
+     * Opens the page and checks it is shown ({@link #verifyDisplayed()}).
      *
      * @return this page
      */
     public CustomersPage open() {
         page.navigate("/");
+        return verifyDisplayed();
+    }
+
+    /**
+     * Checks that the customers page is shown and ready: its title, the search box, and the window has finished
+     * loading.
+     *
+     * @return this page
+     * @throws AssertionError if it is not shown
+     */
+    @Override
+    public CustomersPage verifyDisplayed() {
+        CommonActions.assertTitle(page, PAGE_TITLE);
+        CommonActions.assertVisible(searchInput, "the search box of the customers page");
+        shared().waitUntilReady();
         return this;
     }
 
@@ -64,8 +129,8 @@ public class CustomersPage implements PageComponent {
      * @return this page, showing the results
      */
     public CustomersPage search(String text) {
-        el.get("searchInput").fill(text);
-        clickAndWait("searchButton");
+        searchInput.fill(text);
+        clickAndWait(searchButton);
         return this;
     }
 
@@ -77,9 +142,9 @@ public class CustomersPage implements PageComponent {
      * @return this page, after the redirect
      */
     public CustomersPage addCustomer(String name, String email) {
-        el.get("newName").fill(name);
-        el.get("newEmail").fill(email);
-        clickAndWait("addButton");
+        newCustomerName.fill(name);
+        newCustomerEmail.fill(email);
+        clickAndWait(addCustomerButton);
         return this;
     }
 
@@ -89,7 +154,7 @@ public class CustomersPage implements PageComponent {
      * @return this page
      */
     public CustomersPage nextPage() {
-        clickAndWait("nextLink");
+        clickAndWait(nextPageLink);
         return this;
     }
 
@@ -99,7 +164,7 @@ public class CustomersPage implements PageComponent {
      * @return this page
      */
     public CustomersPage previousPage() {
-        clickAndWait("previousLink");
+        clickAndWait(previousPageLink);
         return this;
     }
 
@@ -109,38 +174,11 @@ public class CustomersPage implements PageComponent {
      * load event. This replaces the deprecated {@code page.waitForNavigation(Runnable)}; waitForURL would not
      * work here because adding a customer can redirect back to the same URL.
      *
-     * @param name the locator name in customers.json
+     * @param element the element to click
      */
-    private void clickAndWait(String name) {
-        el.get(name).click();
+    private void clickAndWait(Locator element) {
+        element.click();
         page.waitForLoadState();
-    }
-
-    /**
-     * Rows of the results table, for assertions such as hasCount.
-     *
-     * @return the row locator
-     */
-    public Locator rows() {
-        return el.get("rows");
-    }
-
-    /**
-     * The "No customers found." cell, shown when nothing matches.
-     *
-     * @return its locator
-     */
-    public Locator noResultsMessage() {
-        return el.get("noResults");
-    }
-
-    /**
-     * The "Page X of Y" text.
-     *
-     * @return its locator
-     */
-    public Locator pageIndicator() {
-        return el.get("pageIndicator");
     }
 
     /**
@@ -150,12 +188,12 @@ public class CustomersPage implements PageComponent {
      */
     public List<CustomerRow> visibleRows() {
         List<CustomerRow> result = new ArrayList<>();
-        for (Locator row : el.get("rows").all()) {
+        for (Locator row : rows.all()) {
             result.add(new CustomerRow(
                     Long.parseLong(row.getAttribute("data-customer-id")),
-                    el.within(row, "rowName").innerText().trim(),
-                    el.within(row, "rowEmail").innerText().trim(),
-                    el.within(row, "rowStatus").innerText().trim()));
+                    row.locator(".col-name").innerText().trim(),
+                    row.locator(".col-email").innerText().trim(),
+                    row.locator(".col-status").innerText().trim()));
         }
         return result;
     }
