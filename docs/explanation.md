@@ -4,7 +4,7 @@ Questions asked while working on this framework, with the answers.
 
 ---
 
-## Q1. When the debugger reaches `private final Map<DataKey<?>, Object> store = new HashMap<>();`, why does it then jump to `public TestInitializeHooks(TestSession session)`?
+## Q1. When the debugger reaches a field of `TestSession` (`private final Map<...> pageComponents = new HashMap<>();`), why does it then jump to `public TestInitializeHooks(TestSession session, ...)`?
 
 This is normal Java behaviour combined with Cucumber's dependency injection (PicoContainer).
 
@@ -78,8 +78,8 @@ Cucumber scans those packages for classes that have step or hook annotations (`@
 
 When a class is registered, Cucumber also looks at its constructor parameters and registers those types as well,
 and then their parameter types, and so on. That is how `TestSession` and `Variables` become known to
-PicoContainer even though they are not glue classes. `Keys` has no annotations and is not needed by any
-constructor, so it is not involved.
+PicoContainer even though they are not glue classes. `ScenarioContext` is registered the same way: step classes
+and `TestInitializeHooks` ask for it in their constructors.
 
 Registering only records the class. No objects are created yet.
 
@@ -232,24 +232,17 @@ The first step creates the customer through the API. The next steps, in another 
 was created. PicoContainer gives both classes **the same objects** for the scenario, so whatever one class stores,
 the other can read. The framework has three ways to share data.
 
-### 1. The `TestSession` store with typed keys (between step classes)
+### 1. `ScenarioContext` (between step classes)
 
-Keys are declared once as constants in `src/test/java/com/agenticqa/steps/Keys.java`:
-
-```java
-public static final DataKey<Customer> CUSTOMER = DataKey.of("customer", Customer.class);   // apis.model.Customer
-public static final DataKey<Response> RESPONSE = DataKey.of("lastResponse", Response.class);  // REST Assured
-public static final DataKey<String>   NAME_TAG = DataKey.of("nameTag", String.class);
-```
-
-One step stores a value (`CustomerApiSteps`):
+`src/test/java/com/agenticqa/context/ScenarioContext.java` has one field per shared value, with a getter and a
+setter. One step stores a value (`CustomerApiSteps`):
 
 ```java
 @Given("a customer named {string} exists")
 public void createCustomer(String name) {
     ...
-    session.data().put(RESPONSE, response);
-    session.data().put(CUSTOMER, customer);
+    context.setLastResponse(response);
+    context.setCustomer(customer);
 }
 ```
 
@@ -258,19 +251,12 @@ A later step in another class reads it (`CustomerUiSteps`):
 ```java
 @When("I search the customers page for that customer")
 public void searchForCustomer() {
-    page().open().search(session.data().get(CUSTOMER).getName());
+    pages.customers().open().search(context.getCustomer().getName());
 }
 ```
 
-Why typed keys (`DataKey<T>`) and not plain strings:
-
-- **The compiler checks the type.** `session.data().get(CUSTOMER)` returns a `Customer`, so no cast is needed, and
-  `session.data().put(CUSTOMER, "text")` does not compile.
-- **No typos.** Every class uses the same constant, so one class can't write `"customer"` while another reads
-  `"Customer"`.
-- **Clear errors.** If nothing was stored, `get` throws
-  `Nothing stored under key 'customer' in this scenario. Did an earlier step run?` instead of returning `null`.
-  Use `has(key)` to check first when a value is optional.
+Both classes receive the same `ScenarioContext` in their constructors, so what one sets the other reads. A getter
+returns null when no step set the value. See [scenario-context.md](scenario-context.md).
 
 ### 2. `Variables`: named values used in feature files
 
@@ -287,8 +273,8 @@ The first step saves a value under `firstZone`. Later steps write `${firstZone}`
 The same object also replaces `{unique}` with one random token per scenario, so test data never collides between
 parallel scenarios.
 
-Use `Variables` when the **feature file author** decides what is saved and where it is used. Use the
-`TestSession` store when **Java code** passes an object to other steps.
+Use `Variables` when the **feature file author** decides what is saved and where it is used. Use
+`ScenarioContext` when **Java code** passes an object to other steps.
 
 ### 3. Shared helper objects
 
@@ -307,21 +293,25 @@ class needs belongs in one of the shared objects above.
 
 - **Don't use `static` fields** to pass data between steps. Static fields are shared by every scenario, including
   parallel ones, so scenarios overwrite each other's data and leftover values leak into the next scenario.
-- **Don't create these objects with `new`.** A `new TestSession()` or `new Variables()` is a separate, empty
+- **Don't create these objects with `new`.** A `new ScenarioContext(...)` or `new Variables()` is a separate, empty
   object. Always receive them through the constructor so you get the scenario's shared one.
 
 ### Adding a new shared value
 
-1. Add a key to `Keys.java`, for example
-   `public static final DataKey<String> ORDER_ID = DataKey.of("orderId", String.class);`
-2. Make sure each step class that needs it takes `TestSession` in its constructor.
-3. Store it with `session.data().put(Keys.ORDER_ID, id)` and read it with `session.data().get(Keys.ORDER_ID)`.
+1. Add a private field with a getter and a setter to `ScenarioContext`, for example `private String orderId;` with
+   `getOrderId()` and `setOrderId(String)`.
+2. Make sure each step class that needs it takes `ScenarioContext` in its constructor.
+3. Store it with `context.setOrderId(id)` and read it with `context.getOrderId()`.
 
 ---
 
 ## Q5. Can we change the name of `TestSession` to something else?
 
 Yes, you can give it any name. Nothing in Cucumber or PicoContainer depends on the name `TestSession`.
+
+> Since then the framework has a separate `ScenarioContext` for the data steps share ([scenario-context.md](scenario-context.md)),
+> and `TestSession` keeps only the framework's state, so the name `ScenarioContext` is taken; the example below shows
+> how a rename works in general.
 
 ### Why the name doesn't matter
 
@@ -404,17 +394,12 @@ There is exactly **one** ThreadLocal, the pointer to the session. Per-scenario d
 static ThreadLocals; it lives in the session, so it is dropped with the session and nothing has to be cleared.
 `TestSession.close` (called by `TestInitializeHooks.closeBrowser`, pass or fail) removes the pointer.
 
-Lists that steps add to during a scenario use a list key and the list helpers:
+The data steps share is not in the session but in `ScenarioContext`; static code reaches it the same way:
 
 ```java
-// Keys.java
-public static final DataKey<List<InstMan>> CREATED_INST_MAN = DataKey.listOf("createdInstMan", InstMan.class);
-public static final DataKey<List<Unit.UnitKL>> UNIT_KL = DataKey.listOf("unitKL", Unit.UnitKL.class);
-
-// any step or helper
-TestSession.current().data().add(CREATED_INST_MAN, instMan);                    // fails clearly on null
-List<InstMan> created = TestSession.current().data().requireList(CREATED_INST_MAN); // fails clearly if empty
-List<Unit.UnitKL> units = TestSession.current().data().list(UNIT_KL);           // empty list if none
+ScenarioContext context = ScenarioContext.current();   // the running scenario's data
+context.addCreatedUnique(unique);
+List<Unique> created = context.getCreatedUnique();
 ```
 
 `current()` fails with a clear message outside a scenario, before `TestInitializeHooks.bindSession`, and on another thread
@@ -424,5 +409,5 @@ List<Unit.UnitKL> units = TestSession.current().data().list(UNIT_KL);           
 
 The API part keeps the existing framework's shape: API classes with a no-argument constructor, base URL from
 `Settings.getBaseUrl()`, REST Assured calls, created once for the whole run by `ApiFactory.getApi(...)`. Only the
-GUI part uses the session setup above. API and GUI steps share data through the `TestSession` store. See
+GUI part uses the session setup above. API and GUI steps share data through `ScenarioContext`. See
 [api.md](api.md).

@@ -1,15 +1,15 @@
 package com.agenticqa.steps;
 
 import com.agenticqa.core.UniqueData;
-import com.agenticqa.core.TestSession;
+import com.agenticqa.context.ScenarioContext;
 import com.agenticqa.core.Variables;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 
-import static com.agenticqa.steps.Keys.ZONE_ID;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotEquals;
+import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 
 /**
@@ -17,12 +17,12 @@ import static org.testng.Assert.assertTrue;
  * <p>
  * The id is kept in two places, so every kind of step can read it:
  * <ul>
- *   <li>the {@link TestSession} under {@link Keys#ZONE_ID}, as a {@code long}, for Java step code in any step
- *       class: {@code long zoneId = session.data().get(Keys.ZONE_ID);}</li>
+ *   <li>the {@link ScenarioContext}, for Java step code in any step class:
+ *       {@code long zoneId = context.getZoneId();}</li>
  *   <li>the scenario variable {@code zoneId}, for feature files: {@code ${zoneId}} in request fields, paths,
  *       headers and expectations.</li>
  * </ul>
- * Both live per scenario (PicoContainer gives every step class of a scenario the same session and variables),
+ * Both live per scenario (PicoContainer gives every step class of a scenario the same context and variables),
  * so parallel scenarios each have their own zone id and never see each other's.
  */
 public class ZoneSteps {
@@ -30,18 +30,18 @@ public class ZoneSteps {
     /** Name of the scenario variable that holds the zone id. */
     static final String VARIABLE = "zoneId";
 
-    private final TestSession session;
+    private final ScenarioContext context;
     private final Variables vars;
     private Long readZoneId;
 
     /**
      * Receives this scenario's objects from PicoContainer.
      *
-     * @param session the per-scenario session
+     * @param context the scenario's shared data
      * @param vars    the scenario's variables
      */
-    public ZoneSteps(TestSession session, Variables vars) {
-        this.session = session;
+    public ZoneSteps(ScenarioContext context, Variables vars) {
+        this.context = context;
         this.vars = vars;
     }
 
@@ -49,7 +49,7 @@ public class ZoneSteps {
     @Given("a unique zone id is set")
     public void setZoneId() {
         long zoneId = UniqueData.uniqueNumber();
-        session.data().put(ZONE_ID, zoneId);
+        context.setZoneId(zoneId);
         vars.put(VARIABLE, String.valueOf(zoneId));
         System.out.printf("[ZONE] [%s] zone id set: %d%n", Thread.currentThread().getName(), zoneId);
     }
@@ -63,22 +63,23 @@ public class ZoneSteps {
     @Given("the zone id is {string}")
     public void setZoneId(String value) {
         long zoneId = Long.parseLong(vars.resolve(value).trim());
-        session.data().put(ZONE_ID, zoneId);
+        context.setZoneId(zoneId);
         vars.put(VARIABLE, String.valueOf(zoneId));
     }
 
     /** Reads the zone id an earlier step set: {@code When I read the zone id}. */
     @When("I read the zone id")
     public void readZoneId() {
-        readZoneId = session.data().get(ZONE_ID); // fails with a clear message if no earlier step set one
+        readZoneId = context.getZoneId();
+        assertNotNull(readZoneId, "No zone id in this scenario: a step must set one first");
         System.out.printf("[ZONE] [%s] zone id read: %d%n", Thread.currentThread().getName(), readZoneId);
     }
 
-    /** Checks that the zone id read is the one that was set, in the session and in ${zoneId}. */
+    /** Checks that the zone id read is the one that was set, in the context and in ${zoneId}. */
     @Then("the zone id read is the one that was set")
     public void sameZoneId() {
         assertTrue(readZoneId != null, "No zone id was read. Add the step: When I read the zone id");
-        assertEquals(readZoneId, session.data().get(ZONE_ID), "zone id in the session");
+        assertEquals(readZoneId, context.getZoneId(), "zone id in the context");
         assertEquals(String.valueOf(readZoneId), vars.get(VARIABLE), "zone id in ${" + VARIABLE + "}");
     }
 
@@ -89,7 +90,7 @@ public class ZoneSteps {
      */
     @Then("the zone id should be {string}")
     public void zoneIdIs(String expected) {
-        assertEquals(session.data().get(ZONE_ID).longValue(), Long.parseLong(vars.resolve(expected).trim()), "zone id");
+        assertEquals(context.getZoneId().longValue(), Long.parseLong(vars.resolve(expected).trim()), "zone id");
     }
 
     /**
@@ -99,7 +100,7 @@ public class ZoneSteps {
      */
     @Given("I save the zone id as {string}")
     public void saveZoneId(String variable) {
-        vars.put(variable, String.valueOf(session.data().get(ZONE_ID)));
+        vars.put(variable, String.valueOf(context.getZoneId()));
     }
 
     /**
@@ -109,7 +110,7 @@ public class ZoneSteps {
      */
     @Then("the zone id is not {string}")
     public void zoneIdIsNot(String other) {
-        assertNotEquals(session.data().get(ZONE_ID).longValue(), Long.parseLong(vars.resolve(other).trim()), "zone id");
+        assertNotEquals(context.getZoneId().longValue(), Long.parseLong(vars.resolve(other).trim()), "zone id");
     }
 
     /**

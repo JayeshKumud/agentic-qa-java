@@ -3,18 +3,15 @@ package com.agenticqa.core;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.Test;
 
-import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
-import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.expectThrows;
 
-/** TestSession.current() and the list helpers, without a browser. */
+/** TestSession.current() and keep/kept, without a browser. */
 public class TestSessionThreadTest {
-
-    private static final DataKey<List<String>> ITEMS = DataKey.listOf("items", String.class);
 
     private TestSession session;
 
@@ -49,16 +46,11 @@ public class TestSessionThreadTest {
     }
 
     @Test
-    public void listHelpersAddInOrderCopyAndFailClearly() {
+    public void keepsAnObjectByItsTypeForTheScenario() {
         session = new TestSession();
-        assertTrue(session.data().list(ITEMS).isEmpty());
-        expectThrows(IllegalStateException.class, () -> session.data().requireList(ITEMS));
-        expectThrows(IllegalArgumentException.class, () -> session.data().add(ITEMS, null));
-
-        session.data().add(ITEMS, "a");
-        session.data().add(ITEMS, "b");
-        List<String> items = session.data().requireList(ITEMS);
-        assertEquals(items, List.of("a", "b"));
-        expectThrows(UnsupportedOperationException.class, () -> items.add("c")); // a copy, not the stored list
+        assertNull(session.kept(StringBuilder.class));
+        StringBuilder kept = new StringBuilder("context");
+        session.keep(StringBuilder.class, kept);
+        assertSame(session.kept(StringBuilder.class), kept);
     }
 }

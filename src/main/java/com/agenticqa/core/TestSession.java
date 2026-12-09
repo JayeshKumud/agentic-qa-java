@@ -20,10 +20,11 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * Everything one scenario needs while it runs: the browser page, the self-healing engine, and the data its steps
- * share ({@link #data()}, GUI and API steps alike). Trace and video files are handled by {@link ScenarioArtifacts}. Cucumber's
- * PicoContainer creates one instance per scenario and injects it into every step class, so parallel scenarios
- * never share a browser or data.
+ * The framework's state of one scenario: the browser page, the self-healing engine, the page objects and the grid
+ * picked for each window. The data the steps share is in the test code's {@code ScenarioContext}, which registers
+ * itself here ({@link #keep}). Trace and video files are handled by {@link ScenarioArtifacts}. Cucumber's
+ * PicoContainer creates one instance per scenario and injects it into every class that asks for it, so parallel
+ * scenarios never share a browser or data.
  * <p>
  * The browser context is created lazily, the first time a step asks for the page, in the browser of the current
  * worker thread ({@link BrowserPool}), so API-only scenarios never start a browser. Closing the session closes the
@@ -51,7 +52,8 @@ public class TestSession {
      */
     public record SavedFiles(Path trace, Path video) {}
 
-    private final TestData data = new TestData();
+    /** Objects that live as long as the scenario, by type ({@link #keep}). */
+    private final Map<Class<?>, Object> kept = new HashMap<>();
     private final Map<Class<? extends PageComponents>, PageComponents> pageComponents = new HashMap<>();
     /** Per window: the column that picks its grid ({@link #useGrid}); no entry = the window's only grid. */
     private final Map<Page, String> gridColumns = new IdentityHashMap<>();
@@ -73,12 +75,26 @@ public class TestSession {
     }
 
     /**
-     * The data this scenario's steps share, under typed keys: {@code session.data().put(Keys.CUSTOMER, customer)}.
+     * Keeps an object for the rest of the scenario, so code without it (static helpers) finds it with
+     * {@link #kept}: {@code ScenarioContext} keeps itself here.
      *
-     * @return this scenario's test data
+     * @param type   its type, the lookup key
+     * @param object the object
+     * @param <T>    its type
      */
-    public TestData data() {
-        return data;
+    public synchronized <T> void keep(Class<T> type, T object) {
+        kept.put(type, type.cast(object));
+    }
+
+    /**
+     * An object kept with {@link #keep}.
+     *
+     * @param type its type
+     * @param <T>  its type
+     * @return the object, or null if none was kept
+     */
+    public synchronized <T> T kept(Class<T> type) {
+        return type.cast(kept.get(type));
     }
 
     /**

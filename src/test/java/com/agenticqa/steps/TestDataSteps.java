@@ -12,14 +12,14 @@ import io.cucumber.java.en.Given;
  *   | Scenario | scenaro001 |
  * </pre>
  * and stores the paths with {@link TestDataSetup#putTestDataPaths}, so later steps read them with
- * {@code session.data().get(Keys.BASE_DATA_PATH)} and {@code session.data().get(Keys.SCENARIO_PATH)}.
+ * {@code context.getBaseDataPath()} and {@code context.getScenarioPath()}.
  */
 public class TestDataSteps {
 
     private final TestDataSetup testData;
 
     /**
-     * @param testData created by PicoContainer with this scenario's session
+     * @param testData created by PicoContainer with this scenario's context
      */
     public TestDataSteps(TestDataSetup testData) {
         this.testData = testData;

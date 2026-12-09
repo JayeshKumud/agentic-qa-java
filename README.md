@@ -65,7 +65,7 @@ agentic-qa-java/
 └── src/
     ├── main/java/com/agenticqa/
     │   ├── config/                      EnvConfig (loads the properties), Settings (static getters)
-    │   ├── core/                        TestSession, BrowserPool, DataKey, Variables, UniqueData
+    │   ├── core/                        TestSession, BrowserPool, Variables, UniqueData
     │   ├── api/                         Api (marker interface), ApiFactory
     │   └── ui/                          page objects, SharedElements, GridLibrary, LocatorRepository, PageElements
     │       └── healing/                 HealingPage, HealingLocator, Healer, HealingScorer, Fingerprint(Store), HealEvent
@@ -78,6 +78,7 @@ agentic-qa-java/
     │   ├── hooks/TestInitializeHooks.java             @Before / @After around every scenario
     │   ├── apis/                        API classes (CustomerApi, WebserviceAdapterValidationApi), REST Assured
     │   │   └── model/                   request and response models (Customer)
+    │   ├── context/ScenarioContext.java    the data the steps of a scenario share
     │   ├── steps/                       step definitions and cleanup
     │   ├── reporting/                   RunSummaryPlugin (run summary), ReportSetupPlugin (Allure/Extent)
     │   └── core/, api/, ui/, config/,   unit tests (ApiFactory, Variables, TestSession, LocatorRepository,
@@ -243,25 +244,26 @@ PicoContainer creates one instance per scenario:
 
 ```java
 public class OrderSteps {
-    private final TestSession session;
+    private final ScenarioContext context;
     private final ServiceCleanup cleanup;
 
-    public OrderSteps(TestSession session, ServiceCleanup cleanup) {
-        this.session = session;
+    public OrderSteps(ScenarioContext context, ServiceCleanup cleanup) {
+        this.context = context;
         this.cleanup = cleanup;
     }
 
     @When("I place an order")
     public void placeOrder() {
         Order order = ApiFactory.getApi(OrderApi.class).postOrder(new Order(...)).as(Order.class);
-        session.data().put(Keys.ORDER, order);                                   // later GUI or API steps read it
+        context.setOrder(order);                                                 // later GUI or API steps read it
         cleanup.add("order " + order.getId(), () -> ApiFactory.getApi(OrderApi.class).deleteOrder(order.getId()));
     }
 }
 ```
 
-To share data between step classes, use `session.data().put(key, value)` / `session.data().get(key)` with a typed `DataKey`
-(see `steps/Keys.java` and [docs/keys.md](docs/keys.md)). Register anything the scenario creates for cleanup.
+To share data between step classes, add a field with a getter and a setter to `ScenarioContext` (`setOrder` above)
+and ask for it in the step class's constructor; see [docs/scenario-context.md](docs/scenario-context.md). Register
+anything the scenario creates for cleanup.
 
 ### 5. A new environment
 
@@ -290,12 +292,11 @@ To add a suite, add its tag to `matrix.suite`.
 | [docs/architecture.md](docs/architecture.md) | Layers, components, the scenario lifecycle and the workflow from start to finish |
 | [docs/running-tests.md](docs/running-tests.md) | common.properties and environment files, wait times, @Parallel / @Sequential, cleanup before a run, retries, re-running failed scenarios |
 | [docs/api.md](docs/api.md) | API classes, ApiFactory, models, sharing data with GUI steps, cleanup |
-| [docs/keys.md](docs/keys.md) | Sharing data with `Keys`: why, the keys there are, `of` / `listOf` / `mapOf`, use in steps and other classes |
-| [docs/mq.md](docs/mq.md) | ActiveMQ steps and `MqUtil`: settings, browse vs read, send/read/check steps, selectors, `Keys.MQ_MESSAGE` |
+| [docs/scenario-context.md](docs/scenario-context.md) | Sharing data between steps with `ScenarioContext`: its values, adding one, `ScenarioContext.current()` for helpers, how it differs from `TestSession` |
+| [docs/mq.md](docs/mq.md) | ActiveMQ steps and `MqUtil`: settings, browse vs read, send/read/check steps, selectors, `context.getMqMessage()` |
 | [docs/multiple-grids.md](docs/multiple-grids.md) | Several grids on one page: `I use the grid with column "..."`, `I use the grid in "..."`, `grid("column")`, `gridIn("container")`, `root()`, how long a choice lasts, errors, limits |
 | [docs/grid-checks.md](docs/grid-checks.md) | Grid header checks: columns shown and resized, header filters ((Select All), search, tree lists), sorting by number, date, time, text or natural order |
 | [docs/windows.md](docs/windows.md) | Windows: `current`, `switchToWindow`, `open`, `switchTo`, `window`, `makeCurrent`, `GenericPage` |
-| [docs/base-unique.md](docs/base-unique.md) | Base uniques: `TestSession.put(Keys.BASE_UNIQUE, ...)` compared with the old static ThreadLocal `setBaseUniqueMap` |
 | [docs/page-components.md](docs/page-components.md) | Page objects per scenario: `TestSession.pageComponent` line by line, why a `Supplier`, `type.cast`, `synchronized`, and where the pages end |
 | [docs/locators.md](docs/locators.md) | Locators written in page objects, and the grid's locator file |
 | [docs/healing.md](docs/healing.md) | How self-healing locators and fingerprints work: one baseline per environment, code suggestions, the healing report |

@@ -127,7 +127,7 @@ anyway; the `clear()` just makes sure a closed session cannot hand out dead page
 |---|---|
 | `new HomePage(page, healer)` in every step class, or a field in each one | one `PageComponentsFactory.get(HomePage.class)` from anywhere |
 | two step classes have two different `HomePage` objects for one scenario | both get the same object |
-| a static cache or `ThreadLocal` of pages must be cleared after each scenario, or the next scenario gets a page of a closed browser | pages live in the session and end with it, see [keys.md](keys.md#why-there-is-no-clear-or-remove) |
+| a static cache or `ThreadLocal` of pages must be cleared after each scenario, or the next scenario gets a page of a closed browser | pages live in the session and end with it, see [scenario-context.md](scenario-context.md#one-per-scenario-nothing-to-clear) |
 | parallel scenarios on a shared cache can get each other's pages | each scenario has its own session and its own map |
 
 ## Adding a page object

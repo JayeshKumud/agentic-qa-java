@@ -1,7 +1,7 @@
 package com.agenticqa.steps;
 
 import com.agenticqa.config.Settings;
-import com.agenticqa.core.TestSession;
+import com.agenticqa.context.ScenarioContext;
 import com.agenticqa.core.Variables;
 import com.agenticqa.mq.MqMessage;
 import com.agenticqa.mq.MqUtil;
@@ -18,8 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
-import static com.agenticqa.steps.Keys.MQ_MESSAGE;
-import static com.agenticqa.steps.Keys.MQ_MESSAGES;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
@@ -39,18 +37,18 @@ public class MqSteps {
     /** Scenario variable that holds the JMSMessageID of the last sent message. */
     static final String SENT_ID = "mqMessageId";
 
-    private final TestSession session;
+    private final ScenarioContext context;
     private final Variables vars;
     private MqUtil mq;
 
     /**
      * Receives this scenario's objects from PicoContainer.
      *
-     * @param session the per-scenario session
+     * @param context the scenario's shared data
      * @param vars    the scenario's variables
      */
-    public MqSteps(TestSession session, Variables vars) {
-        this.session = session;
+    public MqSteps(ScenarioContext context, Variables vars) {
+        this.context = context;
         this.vars = vars;
     }
 
@@ -190,14 +188,14 @@ public class MqSteps {
     @Then("the MQ message contains {string}")
     public void messageContains(String part) {
         String text = vars.resolve(part);
-        MqMessage m = session.data().get(MQ_MESSAGE);
+        MqMessage m = context.getMqMessage();
         assertTrue(m.contains(text), "MQ message does not contain '" + text + "': " + m.text());
     }
 
     /** {@code Then the MQ message property "orderId" is "42"}. */
     @Then("the MQ message property {string} is {string}")
     public void messageProperty(String name, String expected) {
-        Object value = session.data().get(MQ_MESSAGE).property(name);
+        Object value = context.getMqMessage().property(name);
         assertNotNull(value, "MQ message has no property " + name);
         assertEquals(String.valueOf(value), vars.resolve(expected), "MQ message property " + name);
     }
@@ -205,7 +203,7 @@ public class MqSteps {
     /** {@code Then 3 MQ messages were returned}: size of the last read/browse list. */
     @Then("{int} MQ message(s) was/were returned")
     public void listSize(int expected) {
-        assertEquals(session.data().get(MQ_MESSAGES).size(), expected, "MQ messages returned");
+        assertEquals(context.getMqMessages().size(), expected, "MQ messages returned");
     }
 
     /** {@code Then one of the MQ messages contains "42"}: searches the last read/browse list. */
@@ -213,7 +211,7 @@ public class MqSteps {
     public void anyContains(String part) {
         String text = vars.resolve(part);
         Predicate<MqMessage> match = m -> m.contains(text);
-        assertTrue(session.data().get(MQ_MESSAGES).stream().anyMatch(match), "No MQ message contains '" + text + "'");
+        assertTrue(context.getMqMessages().stream().anyMatch(match), "No MQ message contains '" + text + "'");
     }
 
     // ------------------------------------------------------------------ helpers
@@ -235,7 +233,7 @@ public class MqSteps {
     }
 
     private void keep(List<MqMessage> messages) {
-        session.data().put(MQ_MESSAGES, List.copyOf(messages));
+        context.setMqMessages(messages);
         messages.forEach(m -> logger.info("MQ message {}: {}", m.messageId(), m.text()));
     }
 
@@ -243,7 +241,7 @@ public class MqSteps {
         if (message == null) {
             fail("No " + what);
         }
-        session.data().put(MQ_MESSAGE, message);
+        context.setMqMessage(message);
         logger.info("MQ message {}: {}", message.messageId(), message.text());
     }
 }

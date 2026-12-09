@@ -84,8 +84,9 @@ flowchart TB
 | TestInitializeHooks | `hooks.TestInitializeHooks` | Names the session and binds it to the thread before each scenario. After it, attaches heals and a screenshot, then closes the session |
 | Steps | `steps.*` | Turn Gherkin into calls on page objects and API classes. No selectors and no raw URLs |
 | Cleanup | `ServiceCleanup` | Delete what the scenario created, newest first, in `@After` |
-| Session | `core.TestSession` | Lazily starts Playwright, holds the page, healer and the typed data store shared by API and GUI steps |
-| Data helpers | `core.Variables`, `UniqueData`, `DataKey` | `${var}` and `{unique}` substitution, unique test data, typed keys |
+| Session | `core.TestSession` | Lazily starts Playwright, holds the page, healer, page objects and grid choices |
+| Scenario data | `context.ScenarioContext` | The data API and GUI steps share: one field per value, with a getter and a setter ([scenario-context.md](scenario-context.md)) |
+| Data helpers | `core.Variables`, `UniqueData` | `${var}` and `{unique}` substitution, unique test data |
 | API | `api.ApiFactory`, `apis.*` | `ApiFactory` creates each API class once; API classes call their service with REST Assured |
 | UI | `ui.*` | Page objects built from `SmartLocator`s |
 | Healing | `ui.healing.*` | Fingerprint capture, similarity scoring and replacement of broken selectors |
@@ -94,7 +95,7 @@ flowchart TB
 
 ## Key components
 
-### TestSession, the scenario's context
+### TestSession, the scenario's framework state
 
 PicoContainer creates one `TestSession` per scenario and injects the same instance into every step class,
 hook and cleanup class that asks for it in its constructor.
@@ -105,8 +106,8 @@ classDiagram
         +settings() Settings
         +page() Page
         +healer() Healer
-        +put(DataKey, value)
-        +get(DataKey) T
+        +keep(Class, object)
+        +kept(Class) T
         +current()$ TestSession
         +close(failed) SavedFiles
     }
@@ -154,8 +155,9 @@ classDiagram
 - **Video** is recorded with the context (`ui.video`, default `failed`) and kept in `target/artifacts/videos/` only
   when the scenario fails; passed scenarios' videos are deleted. `ui.ignoreHttpsErrors` and `ui.maximize` are
   context options too, so every page of the scenario gets them.
-- **The typed store** (`put`/`get` with a `DataKey<T>`) lets step classes share values such as "the current
-  customer" without static fields, between API and GUI steps alike.
+- **Shared data is not here:** step classes share values such as "the current customer" through
+  `ScenarioContext`, also one per scenario, which registers itself here (`keep`) so `ScenarioContext.current()`
+  finds it from static code.
 
 ### API access
 
@@ -261,7 +263,7 @@ sequenceDiagram
 ```mermaid
 flowchart LR
     F1["When I add a customer named …<br/>through the form"] --> PO1["CustomersPage → browser"]
-    PO1 --> KEY["TestSession: Keys.CUSTOMER"]
+    PO1 --> KEY["ScenarioContext: customer"]
     KEY --> F2["Then the customer can be found<br/>by id with status …"] --> CA1["CustomerApi.getCustomer → App"]
     KEY --> F3["When I change the customer<br/>status to …"] --> CA2["CustomerApi.putCustomer → App"]
     CA2 --> KEY
@@ -298,9 +300,9 @@ doesn't cancel the other. A newer push to the same branch cancels the run that i
 |---|---|
 | Test a new endpoint | A method on the service's API class in `apis/`, then a step that calls it |
 | Talk to a new microservice | An API class in `apis/` (base URL from `Settings.getBaseUrl()`) and its models in `apis/model/` |
-| Add API steps | A step class using `ApiFactory.getApi(XxxApi.class)`, storing results in the `TestSession` |
-| Test a new page | Add a page object with its locators as methods on a `HealingPage` (docs/locators.md), plus a step class |
-| Share data between step classes | Add a `DataKey` in `steps/Keys.java` and use `session.put` / `get` |
+| Add API steps | A step class using `ApiFactory.getApi(XxxApi.class)`, storing results in the `ScenarioContext` |
+| Test a new page | Add a page object with its locators as fields on a `HealingPage` (docs/locators.md), plus a step class |
+| Share data between step classes | Add a field with a getter and a setter to `ScenarioContext` (docs/scenario-context.md) |
 | Add an environment | Add `config/env/<name>.properties` (copy `test.properties`) and run with `-Denv=<name>` |
 | Retry more or fewer scenarios | `retry.count` / `retry.tags` in the env file, or `-Dretry.count` / `-Dretry.tags` |
 | Add a report output | Add a plugin to `@CucumberOptions(plugin = …)` in `TestRunner` |

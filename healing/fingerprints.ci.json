@@ -3,48 +3,70 @@
     "tag" : "button",
     "id" : "add-customer-button",
     "type" : "submit",
-    "text" : "Add Customer"
+    "text" : "Add Customer",
+    "role" : "button",
+    "accessibleName" : "Add Customer",
+    "container" : "form"
   },
   "CustomersPage > #new-customer-email" : {
     "tag" : "input",
     "id" : "new-customer-email",
     "name" : "email",
     "type" : "email",
-    "placeholder" : "Email"
+    "placeholder" : "Email",
+    "role" : "textbox",
+    "accessibleName" : "Email",
+    "container" : "form"
   },
   "CustomersPage > #new-customer-name" : {
     "tag" : "input",
     "id" : "new-customer-name",
     "name" : "name",
     "type" : "text",
-    "placeholder" : "Name"
+    "placeholder" : "Name",
+    "role" : "textbox",
+    "accessibleName" : "Name",
+    "container" : "form"
   },
   "CustomersPage > #next-page-link" : {
     "tag" : "a",
     "id" : "next-page-link",
-    "text" : "Next"
+    "text" : "Next",
+    "role" : "link",
+    "accessibleName" : "Next",
+    "container" : "div#pagination"
   },
   "CustomersPage > #page-indicator" : {
     "tag" : "span",
     "id" : "page-indicator",
-    "text" : "Page 1 of 2"
+    "text" : "Page 1 of 2",
+    "container" : "div#pagination"
   },
   "CustomersPage > #prev-page-link" : {
     "tag" : "a",
     "id" : "prev-page-link",
-    "text" : "Previous"
+    "text" : "Previous",
+    "role" : "link",
+    "accessibleName" : "Previous",
+    "container" : "div#pagination"
   },
   "CustomersPage > #search-button" : {
     "tag" : "button",
     "id" : "search-button",
     "type" : "submit",
-    "text" : "Search"
+    "text" : "Search",
+    "role" : "button",
+    "accessibleName" : "Search",
+    "container" : "form"
   },
   "CustomersPage > #search-input" : {
     "tag" : "input",
     "id" : "search-input",
     "name" : "q",
     "type" : "text",
-    "placeholder" : "Search by name"
+    "placeholder" : "Search by name",
+    "role" : "textbox",
+    "accessibleName" : "Search by name",
+    "container" : "form"
   }
 }

@@ -1,7 +1,7 @@
 package com.agenticqa.steps;
 
 import com.agenticqa.apis.model.Unique;
-import com.agenticqa.core.TestSession;
+import com.agenticqa.context.ScenarioContext;
 import com.agenticqa.helpers.BackUniqueTransit;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
@@ -11,26 +11,25 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Arrays;
 
-import static com.agenticqa.steps.Keys.BASE_UNIQUE;
 import static org.testng.Assert.assertEquals;
 
 /**
- * Steps for uniques: one step stores a unique by its base name in the scenario's session, and a later step
+ * Steps for uniques: one step stores a unique by its base name in the scenario's context, and a later step
  * builds a {@link BackUniqueTransit}, which swaps the base names for their registration ids.
  */
 public class UniqueSteps {
     private static final Logger logger = LoggerFactory.getLogger(UniqueSteps.class);
 
-    private final TestSession session;
+    private final ScenarioContext context;
     private BackUniqueTransit transit;
 
     /**
-     * Receives this scenario's session from PicoContainer.
+     * Receives this scenario's context from PicoContainer.
      *
-     * @param session the per-scenario session
+     * @param context the scenario's shared data
      */
-    public UniqueSteps(TestSession session) {
-        this.session = session;
+    public UniqueSteps(ScenarioContext context) {
+        this.context = context;
     }
 
     /**
@@ -41,7 +40,7 @@ public class UniqueSteps {
      */
     @Given("the unique {string} has registration id {string}")
     public void storeUnique(String baseUnique, String uniqRegId) {
-        session.data().put(BASE_UNIQUE, baseUnique, new Unique(uniqRegId));
+        context.putBaseUnique(baseUnique, new Unique(uniqRegId));
         logger.info("Stored unique {} with registration id {}", baseUnique, uniqRegId);
     }
 

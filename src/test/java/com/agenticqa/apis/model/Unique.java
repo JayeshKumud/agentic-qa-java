@@ -5,7 +5,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
  * A unique created during a scenario, stored by its base name in the scenario's {@code TestSession} under
- * {@code Keys.BASE_UNIQUE}, so later steps (for example {@code BackUniqueTransit}) can swap the name for its
+ * {@code ScenarioContext.putBaseUnique}, so later steps (for example {@code BackUniqueTransit}) can swap the name for its
  * registration id.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)

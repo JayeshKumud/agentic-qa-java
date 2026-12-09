@@ -4,6 +4,7 @@ import com.agenticqa.api.ApiFactory;
 import com.agenticqa.apis.CustomerApi;
 import com.agenticqa.apis.model.Customer;
 import com.agenticqa.core.UniqueData;
+import com.agenticqa.context.ScenarioContext;
 import com.agenticqa.core.TestSession;
 import com.agenticqa.ui.CustomersPage.CustomerRow;
 import com.agenticqa.ui.Pages;
@@ -16,8 +17,6 @@ import io.cucumber.java.en.When;
 
 import java.util.List;
 
-import static com.agenticqa.steps.Keys.CUSTOMER;
-import static com.agenticqa.steps.Keys.NAME_TAG;
 import static com.agenticqa.ui.healing.HealingAssertions.assertThat;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
@@ -25,11 +24,12 @@ import static org.testng.Assert.assertTrue;
 /**
  * Steps for the customers page. Data is usually prepared through the API ({@link CustomerApi}, fast and reliable)
  * and then checked in the browser; only the behaviour under test goes through the UI. GUI and API steps share
- * "the customer" through the scenario's {@link TestSession} (key {@code Keys.CUSTOMER}).
+ * "the customer" through the scenario's {@link TestSession} ({@link ScenarioContext#getCustomer()}).
  */
 public class CustomerUiSteps {
 
     private final TestSession session;
+    private final ScenarioContext context;
     private final ServiceCleanup cleanup;
     private final Pages pages;
 
@@ -37,12 +37,14 @@ public class CustomerUiSteps {
      * Receives this scenario's objects from PicoContainer.
      *
      * @param session the per-scenario session
+     * @param context the scenario's shared data
      * @param cleanup deletes what the scenario created, after it
      * @param pages   the scenario's page objects, each created on first use (API-only scenarios never start a
      *                browser)
      */
-    public CustomerUiSteps(TestSession session, ServiceCleanup cleanup, Pages pages) {
+    public CustomerUiSteps(TestSession session, ScenarioContext context, ServiceCleanup cleanup, Pages pages) {
         this.session = session;
+        this.context = context;
         this.cleanup = cleanup;
         this.pages = pages;
     }
@@ -61,7 +63,7 @@ public class CustomerUiSteps {
                     .postCustomer(new Customer(name, UniqueData.emailFor(name))).as(Customer.class);
             CustomerApiSteps.deleteAfterScenario(cleanup, created.getId());
         }
-        session.data().put(NAME_TAG, tag);
+        context.setNameTag(tag);
     }
 
     /**
@@ -79,19 +81,19 @@ public class CustomerUiSteps {
         assertEquals(found.size(), 1, "Expected exactly one row for " + unique);
         CustomerRow row = found.get(0);
         CustomerApiSteps.deleteAfterScenario(cleanup, row.id());
-        session.data().put(CUSTOMER, new Customer(row.id(), row.name(), row.email(), row.status()));
+        context.setCustomer(new Customer(row.id(), row.name(), row.email(), row.status()));
     }
 
     /** Searches the page for the customer's name. */
     @When("I search the customers page for that customer")
     public void searchForCustomer() {
-        pages.customers().open().search(session.data().get(CUSTOMER).getName());
+        pages.customers().open().search(context.getCustomer().getName());
     }
 
     /** Searches the page for the shared name tag. */
     @When("I search the customers page for that tag")
     public void searchForTag() {
-        pages.customers().open().search(session.data().get(NAME_TAG));
+        pages.customers().open().search(context.getNameTag());
     }
 
     /** Searches for a name no customer has. */
@@ -119,7 +121,7 @@ public class CustomerUiSteps {
      */
     @Then("the results show only that customer with status {string}")
     public void onlyThatCustomer(String status) {
-        Customer expected = session.data().get(CUSTOMER);
+        Customer expected = context.getCustomer();
         assertThat(pages.customers().rows).hasCount(1);
         CustomerRow row = pages.customers().visibleRows().get(0);
         assertEquals(row.id(), expected.getId().longValue());

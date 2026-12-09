@@ -71,13 +71,13 @@ gets its own model classes next to it in `apis/model/`.
 ## Sharing data between API and GUI steps
 
 Every step class gets the scenario's `TestSession` (from PicoContainer, or `TestSession.current()`), and they all
-store and read through typed keys (`steps/Keys.java`):
+store and read through [`ScenarioContext`](scenario-context.md):
 
 | Key | Type | Written by | Read by |
 |---|---|---|---|
-| `Keys.CUSTOMER` | `Customer` | API steps (created or updated customer), GUI step "I add a customer ... through the form" (id read from the page) | API checks by id, GUI search and row comparison |
-| `Keys.RESPONSE` | REST Assured `Response` | every API step | `Then the API responds with status {int}` |
-| `Keys.NAME_TAG` | `String` | `Given {int} customers share a unique name tag` | GUI search for the tag |
+| `getCustomer` / `setCustomer` | `Customer` | API steps (created or updated customer), GUI step "I add a customer ... through the form" (id read from the page) | API checks by id, GUI search and row comparison |
+| `getLastResponse` / `setLastResponse` | REST Assured `Response` | every API step | `Then the API responds with status {int}` |
+| `getNameTag` / `setNameTag` | `String` | `Given {int} customers share a unique name tag` | GUI search for the tag |
 
 ```gherkin
 When I add a customer named "Katherine Johnson" through the form     # GUI: stores the customer
@@ -109,5 +109,5 @@ hide the real result of the scenario.
 1. Add an API class in `apis/` like `CustomerApi`: `implements Api`, a no-argument constructor with
    `Settings.getBaseUrl()`, one method per call that returns the `Response`.
 2. Add model classes in `apis/model/` for its bodies.
-3. Call it from steps with `ApiFactory.getApi(XxxApi.class)`, store results with `session.data().put(key, value)`, and
+3. Call it from steps with `ApiFactory.getApi(XxxApi.class)`, store results in `ScenarioContext` (`context.setXxx(value)`), and
    register what it creates with `cleanup.add(...)`.

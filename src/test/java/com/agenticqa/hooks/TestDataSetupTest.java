@@ -1,7 +1,7 @@
 package com.agenticqa.hooks;
 
+import com.agenticqa.context.ScenarioContext;
 import com.agenticqa.core.TestSession;
-import com.agenticqa.steps.Keys;
 import io.cucumber.datatable.DataTable;
 import io.cucumber.datatable.DataTableTypeRegistry;
 import io.cucumber.datatable.DataTableTypeRegistryTableConverter;
@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Locale;
 
 import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.expectThrows;
 
@@ -26,30 +26,30 @@ public class TestDataSetupTest {
 
     @Test
     public void putsBothPathsUnderSrcTestResourcesTestdata() {
-        TestSession session = new TestSession();
-        new TestDataSetup(session).putTestDataPaths(table(List.of(
+        ScenarioContext context = new ScenarioContext(new TestSession());
+        new TestDataSetup(context).putTestDataPaths(table(List.of(
                 List.of("BaseData", "xyz"),
                 List.of("Scenario", "scenaro001"))));
-        assertEquals(session.data().get(Keys.BASE_DATA_PATH), "src/test/resources/testdata/xyz");
-        assertEquals(session.data().get(Keys.SCENARIO_PATH), "src/test/resources/testdata/scenaro001");
+        assertEquals(context.getBaseDataPath(), "src/test/resources/testdata/xyz");
+        assertEquals(context.getScenarioPath(), "src/test/resources/testdata/scenaro001");
     }
 
     @Test
     public void putsOnlyTheKeysThatAreInTheTable() {
-        TestSession session = new TestSession();
-        new TestDataSetup(session).putTestDataPaths(table(List.of(
+        ScenarioContext context = new ScenarioContext(new TestSession());
+        new TestDataSetup(context).putTestDataPaths(table(List.of(
                 List.of("Scenario", "scenaro001"))));
-        assertFalse(session.data().has(Keys.BASE_DATA_PATH), "no BaseData row");
-        assertEquals(session.data().get(Keys.SCENARIO_PATH), "src/test/resources/testdata/scenaro001");
+        assertNull(context.getBaseDataPath(), "no BaseData row");
+        assertEquals(context.getScenarioPath(), "src/test/resources/testdata/scenaro001");
     }
 
     @Test
     public void folderComesFromTestdataDirAndCanBeOverridden() {
         System.setProperty("testdata.dir", "other/data");
         try {
-            TestSession session = new TestSession();
-            new TestDataSetup(session).putTestDataPaths(table(List.of(List.of("BaseData", "xyz"))));
-            assertEquals(session.data().get(Keys.BASE_DATA_PATH), "other/data/xyz", "a / is added when missing");
+            ScenarioContext context = new ScenarioContext(new TestSession());
+            new TestDataSetup(context).putTestDataPaths(table(List.of(List.of("BaseData", "xyz"))));
+            assertEquals(context.getBaseDataPath(), "other/data/xyz", "a / is added when missing");
         } finally {
             System.clearProperty("testdata.dir");
         }

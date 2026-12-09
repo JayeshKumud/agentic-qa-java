@@ -3,10 +3,10 @@ package com.agenticqa.hooks;
 import com.agenticqa.api.ApiFactory;
 import com.agenticqa.apis.EnergyProfileCalculatorApi;
 import com.agenticqa.apis.UnitManagerApi;
+import com.agenticqa.context.ScenarioContext;
 import com.agenticqa.core.TestSession;
 import com.agenticqa.reporting.HealingReportPlugin;
 import com.agenticqa.reporting.TestExecutionResult;
-import com.agenticqa.steps.Keys;
 import com.agenticqa.ui.WindowNavigator;
 import com.agenticqa.ui.healing.ElementLookup;
 import com.agenticqa.ui.healing.HealEvent;
@@ -73,6 +73,7 @@ public class TestInitializeHooks {
             Collections.synchronizedMap(new LinkedHashMap<>());
 
     private final TestSession session;
+    private final ScenarioContext context;
     private final WindowNavigator windows;
     private long featureStartTime;
     /** How many element lookups a failed step logs, newest first. */
@@ -84,10 +85,13 @@ public class TestInitializeHooks {
      * Receives this scenario's session and window navigator from PicoContainer.
      *
      * @param session the per-scenario session
+     * @param context the scenario's shared data; asked for here so it exists from the first hook on and
+     *                {@code ScenarioContext.current()} finds it
      * @param windows knows which window the scenario is on, so screenshots show that window
      */
-    public TestInitializeHooks(TestSession session, WindowNavigator windows) {
+    public TestInitializeHooks(TestSession session, ScenarioContext context, WindowNavigator windows) {
         this.session = session;
+        this.context = context;
         this.windows = windows;
     }
 
@@ -147,7 +151,7 @@ public class TestInitializeHooks {
     /** Prepares the base test data ({@link TestDataSetup}, placeholder). */
     @Before(order = 3)
     public void setUpBaseData() {
-        TestDataSetup testDataSetup = new TestDataSetup(session);
+        TestDataSetup testDataSetup = new TestDataSetup(context);
         // testDataSetup.tieBreak();
     }
 
@@ -282,9 +286,9 @@ public class TestInitializeHooks {
 
         boolean isTelephoneInstructionsScenario =
                 scenario.getSourceTagNames().contains("@TelephoneInstructions");
-        if (session.data().has(Keys.ZONE_ID) && !isTelephoneInstructionsScenario) {
+        if (context.getZoneId() != null && !isTelephoneInstructionsScenario) {
             try {
-                long zoneId = session.data().get(Keys.ZONE_ID);
+                long zoneId = context.getZoneId();
                 unitManagerApi.deleteZone(zoneId, true);
                 logger.info("{} zone deleted successfully", zoneId);
                 try {

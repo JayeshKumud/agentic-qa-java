@@ -163,15 +163,15 @@ To find a message by text in its body, use the `containing` steps instead.
 
 ## Using the data in other step classes
 
-The steps save what they find in the scenario's session (see [keys.md](keys.md)):
+The steps save what they find in the scenario's context (see [scenario-context.md](scenario-context.md)):
 
 | Key | Value |
 |---|---|
-| `Keys.MQ_MESSAGE` | the last message a step read or found (`MqMessage`) |
-| `Keys.MQ_MESSAGES` | the list from the last "browse all" or "read all" step (`List<MqMessage>`) |
+| `getMqMessage()` | the last message a step read or found (`MqMessage`) |
+| `getMqMessages()` | the list from the last "browse all" or "read all" step (`List<MqMessage>`) |
 
 ```java
-MqMessage reply = session.data().get(Keys.MQ_MESSAGE);
+MqMessage reply = context.getMqMessage();
 String orderId = (String) reply.property("orderId");
 String body = reply.text();            // TextMessage text, or a BytesMessage read as UTF-8
 ```

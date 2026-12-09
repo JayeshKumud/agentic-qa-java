@@ -1,8 +1,7 @@
 package com.agenticqa.helpers;
 
 import com.agenticqa.apis.model.Unique;
-import com.agenticqa.core.TestSession;
-import com.agenticqa.steps.Keys;
+import com.agenticqa.context.ScenarioContext;
 import lombok.Getter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,14 +12,14 @@ import java.util.Map;
 
 /**
  * A back unique transit for a time and a comma-separated list of uniques. Each unique that the scenario created
- * earlier (stored by base name under {@link Keys#BASE_UNIQUE}) is replaced by its registration id; any other
+ * earlier (stored by base name, {@link ScenarioContext#putBaseUnique}) is replaced by its registration id; any other
  * value is used as written:
  * <pre>
- * // earlier: TestSession.current().data().put(Keys.BASE_UNIQUE, "U1", new Unique("REG-1001"));
+ * // earlier: context.putBaseUnique("U1", new Unique("REG-1001"));
  * new BackUniqueTransit("10:00", "U1, REG-77").getUniqueRegIds();   // [REG-1001, REG-77]
  * </pre>
- * It finds the running scenario with {@link TestSession#current()}, so it can be created anywhere on the
- * scenario's thread, from a step or a helper, without the session being passed in.
+ * It finds the running scenario's data with {@link ScenarioContext#current()}, so it can be created anywhere on
+ * the scenario's thread, from a step or a helper, without the context being passed in.
  */
 public class BackUniqueTransit {
 
@@ -43,7 +42,7 @@ public class BackUniqueTransit {
         this.uniqueRegIds = new ArrayList<>();
 
         if (uniqueIds != null && !uniqueIds.isBlank()) {
-            Map<String, Unique> baseUniques = TestSession.current().data().map(Keys.BASE_UNIQUE);
+            Map<String, Unique> baseUniques = ScenarioContext.current().getBaseUnique();
             if (baseUniques.isEmpty()) {
                 logger.info("No dynamic unique found");
             }

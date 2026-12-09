@@ -103,7 +103,7 @@ hooks highest order first:
 | `saveVideo` | `@After` 5 | on failure with a page, closes the browser context first, so the video is complete |
 | `closeBrowser` | `@After` 4 | `session.close(failed)`; a kept trace zip and video are attached as paths, and as files to Allure. `close` also deletes this scenario's raw recording in `target/artifacts/videos/recording` (never the whole folder: parallel scenarios share it) |
 | `ServiceCleanup.cleanUp` | `@After` 2 | deletes the test data registered by the steps, newest first |
-| `teardownData` | `@After` 1 | deletes the zone in `Keys.ZONE_ID` (not for `@TelephoneInstructions`) with `UnitManagerApi` / `EnergyProfileCalculatorApi` (placeholders), then records the result in `testExecutionMap` |
+| `teardownData` | `@After` 1 | deletes the zone in `ScenarioContext.getZoneId()` (not for `@TelephoneInstructions`) with `UnitManagerApi` / `EnergyProfileCalculatorApi` (placeholders), then records the result in `testExecutionMap` |
 
 [`JsonReporter`](../src/test/java/com/agenticqa/reporting/JsonReporter.java) (a Cucumber plugin) turns
 `testExecutionMap` into `target/reports/test-execution-summary.json` when the run finishes. `TestRunner.afterSuite`

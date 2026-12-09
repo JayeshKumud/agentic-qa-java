@@ -1,8 +1,7 @@
 package com.agenticqa.hooks;
 
 import com.agenticqa.config.Settings;
-import com.agenticqa.core.TestSession;
-import com.agenticqa.steps.Keys;
+import com.agenticqa.context.ScenarioContext;
 import io.cucumber.datatable.DataTable;
 
 import java.nio.file.Files;
@@ -12,31 +11,31 @@ import java.util.Map;
 
 /**
  * PLACEHOLDER for the company TestDataSetup, created before every scenario by
- * {@code TestInitializeHooks.setUpBaseData()} with the scenario's session. Paste the real implementation here.
+ * {@code TestInitializeHooks.setUpBaseData()} with the scenario's context. Paste the real implementation here.
  * <p>
- * Values put in the session here are read by the steps of the same scenario:
+ * Values set in the context here are read by the steps of the same scenario:
  * <pre>
- * session.data().put(Keys.ZONE_ID, zoneId);       // here
- * long zoneId = session.data().get(Keys.ZONE_ID); // in a step
+ * context.setZoneId(zoneId);            // here
+ * long zoneId = context.getZoneId();    // in a step
  * </pre>
  */
 public class TestDataSetup {
 
-    private final TestSession session;
+    private final ScenarioContext context;
 
     /**
-     * @param session the scenario's session, from TestInitializeHooks or PicoContainer
+     * @param context the scenario's shared data, from TestInitializeHooks or PicoContainer
      */
-    public TestDataSetup(TestSession session) {
-        this.session = session;
+    public TestDataSetup(ScenarioContext context) {
+        this.context = context;
     }
 
     /**
-     * Puts the test data paths of a table in the session, each only if its key is in the table. The folder is
+     * Sets the test data paths of a table in the context, each only if its key is in the table. The folder is
      * testdata.dir in common.properties (src/test/resources/testdata/):
      * <pre>
-     * | BaseData | xyz        |   -> Keys.BASE_DATA_PATH = src/test/resources/testdata/xyz
-     * | Scenario | scenaro001 |   -> Keys.SCENARIO_PATH  = src/test/resources/testdata/scenaro001
+     * | BaseData | xyz        |   -> baseDataPath = src/test/resources/testdata/xyz
+     * | Scenario | scenaro001 |   -> scenarioPath = src/test/resources/testdata/scenaro001
      * </pre>
      * {@link #resource(String)} turns one into a file path.
      *
@@ -47,15 +46,15 @@ public class TestDataSetup {
         String testDataDir = Settings.getTestDataDir();
 
         if (data.containsKey("BaseData")) {
-            session.data().put(Keys.BASE_DATA_PATH, testDataDir + data.get("BaseData"));
+            context.setBaseDataPath(testDataDir + data.get("BaseData"));
         }
         if (data.containsKey("Scenario")) {
-            session.data().put(Keys.SCENARIO_PATH, testDataDir + data.get("Scenario"));
+            context.setScenarioPath(testDataDir + data.get("Scenario"));
         }
     }
 
     /**
-     * File path of test data, for example {@code resource(session.data().get(Keys.BASE_DATA_PATH))}. The path is
+     * File path of test data, for example {@code resource(context.getBaseDataPath())}. The path is
      * relative to the project root, so the run must start there (as mvn test does).
      *
      * @param path for example src/test/resources/testdata/xyz
