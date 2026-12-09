@@ -6,27 +6,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 
 /**
- * What an element looked like the last time its selector worked. Healing compares page elements against it.
- * Empty values are stored as null and are ignored when scoring. Besides its attributes it keeps what stays when ids
- * and names change: its role, the name a user reads (its accessible name) and where it is (its container).
- *
- * @param tag            lowercase tag name, for example "input"
- * @param id             the id attribute
- * @param name           the name attribute
- * @param type           the type attribute
- * @param placeholder    the placeholder attribute
- * @param ariaLabel      the aria-label attribute
- * @param text           visible text, trimmed and cut to 80 characters (null for form fields)
- * @param classes        CSS classes
- * @param role           its role: the role attribute, else the one the browser gives it (an input is a textbox)
- * @param label          the text of its labels (getByLabel)
- * @param alt            the alt attribute (getByAltText)
- * @param title          the title attribute (getByTitle)
- * @param testId         the data-testid attribute (getByTestId)
- * @param accessibleName the name getByRole matches: aria-label, its labels, alt, its text (buttons, links ...),
- *                       title or placeholder
- * @param container      the nearest form, dialog, fieldset, landmark or element with an id around it:
- *                       {@code form#login}, {@code dialog Sign in}
+ * What an element looked like when its selector last worked: its attributes, role, accessible name and container.
+ * Healing compares page elements against it; empty values are null and ignored.
  */
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -35,19 +16,13 @@ public record Fingerprint(String tag, String id, String name, String type, Strin
                           String role, String label, String alt, String title, String testId,
                           String accessibleName, String container) {
 
-    /**
-     * A fingerprint of the attributes only, without role, labels, accessible name or container.
-     */
+    /** A fingerprint of the attributes only, without role, labels, accessible name or container. */
     public Fingerprint(String tag, String id, String name, String type, String placeholder, String ariaLabel,
                        String text, List<String> classes) {
         this(tag, id, name, type, placeholder, ariaLabel, text, classes, null, null, null, null, null, null, null);
     }
 
-    /**
-     * Browser code shared by the fingerprint and the locator hints: {@code roleOf(el)}, {@code nameOf(el, role)}
-     * (the accessible name) and {@code containerOf(el)}. Simplified from the ARIA rules, enough to tell elements
-     * apart. The same code as the TypeScript framework's Fingerprint.ts.
-     */
+    /** Browser code for the role, accessible name and container of an element; same as the TS Fingerprint.ts. */
     private static final String ACCESSIBILITY_JS = """
               const clean = s => (s || '').trim().replace(/\\s+/g, ' ');
               const attrOf = (e, n) => { const v = e.getAttribute(n); return v && v.trim() ? v.trim() : null; };
@@ -101,9 +76,7 @@ public record Fingerprint(String tag, String id, String name, String type, Strin
               };
             """;
 
-    /**
-     * JavaScript that turns an element into the fields of this record. Used with evaluate.
-     */
+    /** JavaScript that turns an element into the fields of this record, for evaluate. */
     static final String CAPTURE_JS = "el => {" + ACCESSIBILITY_JS + """
               const attr = n => attrOf(el, n);
               const formField = ['input', 'textarea', 'select'].includes(el.tagName.toLowerCase());
@@ -129,10 +102,7 @@ public record Fingerprint(String tag, String id, String name, String type, Strin
               };
             }""";
 
-    /**
-     * JavaScript: Playwright locators for an element, best first, as {@code [method, ...arguments]}. They are
-     * guesses; the healer suggests the first that finds exactly this element.
-     */
+    /** JavaScript: Playwright locator guesses for an element, best first, as {@code [method, ...arguments]}. */
     static final String LOCATOR_HINTS_JS = "el => {" + ACCESSIBILITY_JS + """
               const attr = n => attrOf(el, n);
               const tag = el.tagName.toLowerCase();

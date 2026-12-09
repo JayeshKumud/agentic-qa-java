@@ -7,42 +7,27 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Data a scenario created, deleted after the scenario, pass or fail, newest first (so a resource that depends on
- * another goes first). PicoContainer gives all step classes of one scenario the same instance:
- * <pre>
- * cleanup.add("customer " + id, () -> ApiFactory.getApi(CustomerApi.class).deleteCustomer(id));
- * </pre>
+ * Deletes what a scenario created after it, pass or fail, newest first:
+ * {@code cleanup.add("customer " + id, () -> api.deleteCustomer(id))}. One per scenario (Pico).
  */
 @Slf4j
 public class ServiceCleanup {
     private final Map<String, Runnable> deletes = new LinkedHashMap<>();
 
-    /**
-     * Registers a delete to run after the scenario. Registering the same key again replaces the earlier delete,
-     * so a resource is deleted once.
-     *
-     * @param key    names the resource, for example "customer 42"
-     * @param delete deletes it, for example through an API class
-     */
+    /** Registers a delete for after the scenario; the same key again replaces it, so a resource is deleted once. */
     public synchronized void add(String key, Runnable delete) {
         deletes.remove(key);
         deletes.put(key, delete);
     }
 
-    /**
-     * Unregisters a delete, for a resource the scenario already deleted itself. Does nothing if it was not
-     * registered.
-     *
-     * @param key the key it was registered with
-     */
+    /** Unregisters a delete, for a resource the scenario already deleted itself. */
     public synchronized void cancel(String key) {
         deletes.remove(key);
     }
 
     /**
-     * Runs the registered deletes, newest first. Order 2: after TestInitializeHooks has captured the failure
-     * evidence and closed the browser (3 and up: closeBrowser 4), before teardownData deletes the zone and records the result (1).
-     * For {@code @After} hooks a higher order runs first.
+     * Runs the deletes, newest first. Order 2 (@After: higher runs first): after the evidence and closeBrowser,
+     * before teardownData.
      */
     @After(order = 2)
     public synchronized void cleanUp() {

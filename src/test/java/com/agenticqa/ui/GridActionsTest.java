@@ -68,10 +68,8 @@ public class GridActionsTest {
   </script>""";
 
     /**
-     * A filterable grid: a filter button opens a popup (.ag-filter) with a checkbox for each of the column's values;
-     * rows filtered out leave the page. With window.selectAll set first it is AG Grid's set filter, with
-     * "(Select All)" and a search box; with window.tree its values are tree items; with window.broken the Count
-     * filter does nothing.
+     * A filterable grid: its filter popup has a checkbox per value. window.selectAll adds "(Select All)" and a search
+     * box, window.tree makes tree items, window.broken makes the Count filter do nothing.
      */
     private static final String FILTER_GRID = ("""
   <div class="ag-root-wrapper">

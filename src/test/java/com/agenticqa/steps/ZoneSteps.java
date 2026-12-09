@@ -13,17 +13,8 @@ import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 
 /**
- * Sets a unique zone id in one step and reads the same zone id in later steps of the scenario.
- * <p>
- * The id is kept in two places, so every kind of step can read it:
- * <ul>
- *   <li>the {@link ScenarioContext}, for Java step code in any step class:
- *       {@code long zoneId = context.getZoneId();}</li>
- *   <li>the scenario variable {@code zoneId}, for feature files: {@code ${zoneId}} in request fields, paths,
- *       headers and expectations.</li>
- * </ul>
- * Both live per scenario (PicoContainer gives every step class of a scenario the same context and variables),
- * so parallel scenarios each have their own zone id and never see each other's.
+ * Sets a unique zone id and reads it in later steps: from the {@link ScenarioContext} in Java, as
+ * {@code ${zoneId}} in feature files. Both are per scenario, so parallel scenarios never mix them.
  */
 public class ZoneSteps {
 
@@ -34,12 +25,7 @@ public class ZoneSteps {
     private final Variables vars;
     private Long readZoneId;
 
-    /**
-     * Receives this scenario's objects from PicoContainer.
-     *
-     * @param context the scenario's shared data
-     * @param vars    the scenario's variables
-     */
+    /** Pico injects the scenario's context and variables. */
     public ZoneSteps(ScenarioContext context, Variables vars) {
         this.context = context;
         this.vars = vars;
@@ -54,12 +40,7 @@ public class ZoneSteps {
         System.out.printf("[ZONE] [%s] zone id set: %d%n", Thread.currentThread().getName(), zoneId);
     }
 
-    /**
-     * Sets a given zone id, for example one an earlier response returned:
-     * {@code Given the zone id is "${newZone}"}.
-     *
-     * @param value a whole number; may be a ${variable}
-     */
+    /** Sets a given zone id (a whole number; may be a ${variable}). */
     @Given("the zone id is {string}")
     public void setZoneId(String value) {
         long zoneId = Long.parseLong(vars.resolve(value).trim());
@@ -83,42 +64,25 @@ public class ZoneSteps {
         assertEquals(String.valueOf(readZoneId), vars.get(VARIABLE), "zone id in ${" + VARIABLE + "}");
     }
 
-    /**
-     * Checks the zone id against an expected value: {@code Then the zone id should be "${expectedZone}"}.
-     *
-     * @param expected the expected number; may be a ${variable}
-     */
+    /** Checks the zone id equals the expected number (may be a ${variable}). */
     @Then("the zone id should be {string}")
     public void zoneIdIs(String expected) {
         assertEquals(context.getZoneId().longValue(), Long.parseLong(vars.resolve(expected).trim()), "zone id");
     }
 
-    /**
-     * Copies the current zone id into another variable, for example to compare it with a later one.
-     *
-     * @param variable the variable name
-     */
+    /** Copies the current zone id into another variable. */
     @Given("I save the zone id as {string}")
     public void saveZoneId(String variable) {
         vars.put(variable, String.valueOf(context.getZoneId()));
     }
 
-    /**
-     * Checks that the zone id differs from a value: {@code Then the zone id is not "${firstZone}"}.
-     *
-     * @param other the value it must not equal; may be a ${variable}
-     */
+    /** Checks the zone id differs from a value (may be a ${variable}). */
     @Then("the zone id is not {string}")
     public void zoneIdIsNot(String other) {
         assertNotEquals(context.getZoneId().longValue(), Long.parseLong(vars.resolve(other).trim()), "zone id");
     }
 
-    /**
-     * Saves a new unique number under any variable name, for other ids than the zone id:
-     * {@code Given a unique number is saved as "orderNo"}, then use {@code ${orderNo}}.
-     *
-     * @param variable the variable name
-     */
+    /** Saves a new unique number under any variable name, for ids other than the zone id. */
     @Given("a unique number is saved as {string}")
     public void uniqueNumber(String variable) {
         vars.put(variable, String.valueOf(UniqueData.uniqueNumber()));

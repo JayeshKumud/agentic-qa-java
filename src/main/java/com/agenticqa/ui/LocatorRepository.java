@@ -14,32 +14,15 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Locators read from JSON files, {@code src/main/resources/locators/NAME.json}, for example
- * {@code locators/grid.json}. Page objects write their locators in Java ({@link com.agenticqa.healing.HealingPage});
- * locator files are for the grid ({@link GridLibrary}) and for any page object that prefers one
- * ({@link PageElements}).
- * <p>
- * Each entry maps a name to a selector, either short ({@code "searchInput": "#search-input"}) or as an object:
- * <pre>
- * "searchInput": { "selector": "#search-input", "description": "search input" },
- * "rows":        { "selector": "#customers-table tr.customer-row", "heal": false }
- * </pre>
- * {@code heal} (default true) makes the element a self-healing locator; {@code description} (default: the name)
- * is used in logs and heal reports. Keys starting with {@code _} are ignored, so a file can hold a
- * {@code "_comment"}. A file is read once per JVM and the result is shared by all threads (read-only).
- * <p>
- * If there is a {@code locators/common.json}, every file finds its locators by name as if they were in its own
- * file (optional; the shared elements are in {@link SharedElements}).
+ * Locators from JSON files (locators/NAME.json), used by the grid and {@link PageElements}. An entry is a selector or
+ * {@code {"selector", "description", "heal"}}; keys starting with _ are ignored; files are read once per JVM.
  */
 public final class LocatorRepository {
 
     /** Classpath folder of the locator files. */
     public static final String FOLDER = "locators/";
 
-    /**
-     * Name of the file with the locators every page shares, locators/common.json (for example a help button).
-     * {@link #get} looks there when a page's own file has no locator with the name.
-     */
+    /** locators/common.json, which {@link #get} searches when a page's own file has no such name. */
     public static final String COMMON = "common";
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -49,36 +32,16 @@ public final class LocatorRepository {
     private LocatorRepository() {}
 
     /**
-     * One locator of a page.
-     *
-     * @param key         stable unique key, PAGE.NAME (for example customers.searchInput); it names the
-     *                    element's fingerprint for self-healing
-     * @param selector    the Playwright selector
-     * @param description readable name for logs and reports
-     * @param heal        true if the element should heal itself when the selector stops matching
+     * One locator: its key (PAGE.NAME, which names its fingerprint), selector, readable name and whether it heals.
      */
     public record Definition(String key, String selector, String description, boolean heal) {}
 
-    /**
-     * The locators of a page.
-     *
-     * @param page the page name, the file name without .json
-     * @return name to definition, in file order (unmodifiable)
-     * @throws IllegalArgumentException if the file is missing or an entry is malformed
-     */
+    /** The locators of a page file, in file order; fails if the file is missing or malformed. */
     public static Map<String, Definition> page(String page) {
         return PAGES.computeIfAbsent(page, LocatorRepository::load);
     }
 
-    /**
-     * One locator of a page: from the page's own file, or else from {@value #COMMON}.json, the locators every
-     * page shares. A shared locator keeps the key common.NAME, so all pages use one healing fingerprint for it.
-     *
-     * @param page the page name
-     * @param name the locator name
-     * @return the definition
-     * @throws IllegalArgumentException if neither file has a locator with that name (the message lists the names)
-     */
+    /** One locator from the page's file, else from common.json (keeping the key common.NAME); fails listing names. */
     public static Definition get(String page, String name) {
         Definition definition = page(page).get(name);
         if (definition == null && !COMMON.equals(page)) definition = common().get(name);

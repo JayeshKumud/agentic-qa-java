@@ -1,12 +1,8 @@
 package com.agenticqa.api;
 
 /**
- * An API class that {@link ApiFactory} can create, in the style of the existing framework: a public no-argument
- * constructor that reads its base URL with {@code Config.getBaseUrl()}, and methods that call the service
- * with REST Assured and return its {@code Response}.
- * <p>
- * One instance of each API class is shared by the whole run, by every scenario and thread, so an implementation
- * must keep no per-scenario state: only final settings such as its base URL and paths.
+ * An API class for {@link ApiFactory}: a public no-argument constructor and REST Assured methods. One instance
+ * serves the whole run, so it keeps no per-scenario state.
  */
 public interface Api {
 }

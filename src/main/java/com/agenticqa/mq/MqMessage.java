@@ -3,14 +3,7 @@ package com.agenticqa.mq;
 import java.util.Map;
 
 /**
- * One queue message, copied out of JMS so it stays readable after the session is closed.
- *
- * @param messageId     JMSMessageID
- * @param correlationId JMSCorrelationID, or null
- * @param type          JMSType, or null
- * @param timestamp     JMSTimestamp (epoch milliseconds)
- * @param text          body of a TextMessage, or a BytesMessage read as UTF-8; null for other message kinds
- * @param properties    the message's own properties (name to value)
+ * One queue message copied out of JMS (ids, type, timestamp, text body, properties), readable after the session closes.
  */
 public record MqMessage(String messageId, String correlationId, String type, long timestamp, String text,
                         Map<String, Object> properties) {

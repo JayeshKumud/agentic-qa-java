@@ -7,13 +7,8 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 
 /**
- * The elements of one page, looked up by name in {@code locators/PAGE.json} when they are used, so page
- * objects hold no selectors and need no locator fields:
- * <pre>
- * elements.get("searchInput").fill(text);
- * </pre>
- * Elements marked {@code heal} in the file are resolved through the scenario's {@link Healer} on every call
- * (so a renamed id heals), the others are plain Playwright locators.
+ * The elements of one page, looked up by name in locators/PAGE.json on use: {@code elements.get("searchInput")}.
+ * Entries marked heal go through the scenario's {@link Healer}.
  */
 public final class PageElements {
 
@@ -21,14 +16,7 @@ public final class PageElements {
     private final Healer healer;
     private final String pageName;
 
-    /**
-     * Binds a locator file to the scenario's page.
-     *
-     * @param page     the Playwright page
-     * @param healer   the scenario's healer
-     * @param pageName the locator file name without .json, for example "customers"
-     * @throws IllegalArgumentException if the file does not exist or is malformed (checked now, not on first use)
-     */
+    /** Binds a locator file (checked now) to the scenario's page. */
     public PageElements(Page page, Healer healer, String pageName) {
         this.page = page;
         this.healer = healer;
@@ -46,13 +34,7 @@ public final class PageElements {
         return healer;
     }
 
-    /**
-     * Finds an element now.
-     *
-     * @param name the locator name in the file
-     * @return the locator, healed if needed
-     * @throws IllegalArgumentException if the file has no locator with that name
-     */
+    /** Finds an element now, healed if needed; fails if the file has no such name. */
     public Locator get(String name) {
         Definition definition = LocatorRepository.get(pageName, name);
         if (!definition.heal()) return plain(definition.key(), definition.description(), definition.selector());
@@ -61,17 +43,8 @@ public final class PageElements {
     }
 
     /**
-     * Finds an element whose selector has a placeholder, for example {@code button.role_login_ROLE}, so one
-     * entry in the file serves every role or row: {@code el.get("roleLogin", "ROLE", "COE")}.
-     * The healing key includes the value, so each role keeps its own fingerprint and a healed lookup can
-     * never return another role's element.
-     *
-     * @param name        the locator name in the file
-     * @param placeholder the text in the selector to replace, for example "ROLE" or "MYROW"
-     * @param value       what to put in its place
-     * @return the locator, healed if needed
-     * @throws IllegalArgumentException if the file has no locator with that name, or its selector does not
-     *                                  contain the placeholder
+     * Finds an element whose selector has a placeholder: {@code el.get("roleLogin", "ROLE", "COE")}. Each value
+     * keeps its own fingerprint, so a heal never returns another value's element.
      */
     public Locator get(String name, String placeholder, String value) {
         Definition definition = LocatorRepository.get(pageName, name);
@@ -87,13 +60,7 @@ public final class PageElements {
                 definition.description().replace(placeholder, value), selector).locator();
     }
 
-    /**
-     * Finds an element inside another one, for example a cell inside a table row.
-     *
-     * @param parent the outer element
-     * @param name   the locator name of the inner element
-     * @return the inner locator (never healed: inner selectors are relative)
-     */
+    /** An element inside another (for example a cell in a row); never healed, as inner selectors are relative. */
     public Locator within(Locator parent, String name) {
         Definition definition = LocatorRepository.get(pageName, name);
         healer.record(null, definition.key(), definition.description(), definition.selector(),

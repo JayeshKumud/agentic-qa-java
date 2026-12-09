@@ -3,11 +3,7 @@ package com.agenticqa.apis.model;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-/**
- * A unique created during a scenario, stored by its base name in the scenario's {@code TestSession} under
- * {@code ScenarioContext.putBaseUnique}, so later steps (for example {@code BackUniqueTransit}) can swap the name for its
- * registration id.
- */
+/** A unique created in a scenario, stored by base name ({@code ScenarioContext.putBaseUnique}) for later steps. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class Unique {
@@ -17,9 +13,7 @@ public class Unique {
     /** For Jackson. */
     public Unique() {}
 
-    /**
-     * @param uniqRegId the registration id the service gave the unique
-     */
+    /** @param uniqRegId the registration id the service gave the unique */
     public Unique(String uniqRegId) {
         this.uniqRegId = uniqRegId;
     }

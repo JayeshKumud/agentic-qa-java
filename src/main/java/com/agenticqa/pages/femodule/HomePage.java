@@ -9,11 +9,8 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 
 /**
- * Page object of the home page: the first window after sign in, where other windows are opened from. Steps talk to
- * this class and never use selectors themselves.
- * <p>
- * Its locators are written here, one field each (a method for one that takes a value), on a self-healing page ({@link HealingPage}); elements that may
- * rightly be missing are on {@code plainPage}, which never heals.
+ * Page object of the home page, the first window after sign in. Locators are fields on a self-healing page;
+ * may-be-missing elements are on {@code plainPage}.
  */
 public class HomePage implements PageComponent {
 
@@ -55,12 +52,7 @@ public class HomePage implements PageComponent {
     /** The first notification row; never healed. */
     public final Locator firstNotification;
 
-    /**
-     * Wraps the scenario's browser page.
-     *
-     * @param page   the Playwright page
-     * @param healer this scenario's healer
-     */
+    /** Wraps the scenario's browser page. */
     public HomePage(Page page, Healer healer) {
         this.page = HealingPage.of(page, healer, this);
         this.plainPage = HealingPage.plain(page);
@@ -86,45 +78,22 @@ public class HomePage implements PageComponent {
         return healer;
     }
 
-    /**
-     * A notifications table cell; never healed.
-     *
-     * @param column the col-id: severity, time, title or description
-     * @param row    0-based row index
-     * @return the cell
-     */
+    /** A notifications table cell (column: severity, time, title or description; 0-based row); never healed. */
     public Locator notificationCell(String column, int row) {
         return plainPage.locator("[row-index='" + row + "'] div[col-id='" + column + "']");
     }
 
-    /**
-     * The Select button of a role in the change-role dialog: each carries the class {@code role_login_<ROLE>}.
-     *
-     * @param role the role, for example "COE"
-     * @return the button
-     */
+    /** The Select button of a role in the change-role dialog (class {@code role_login_<ROLE>}). */
     public Locator roleLogin(String role) {
         return page.locator("button.button.button-large.button-ghost.role_login_" + role);
     }
 
-    /**
-     * The button in the Select column of the row whose Name column is {@code name}.
-     *
-     * @param name the value in the Name column, for example "COE"
-     * @return the button
-     */
+    /** The Select button of the row whose Name column is {@code name}. */
     public Locator selectButtonByName(String name) {
         return page.locator("button.button-small.button-kkk.role_login_" + name);
     }
 
-    /**
-     * Checks that the home page is shown and ready: the browser page title is {@value #PAGE_TITLE}, its dropdown
-     * button is visible ({@link SharedElements#dropdownButton}), and the window has finished loading
-     * ({@link SharedElements#waitUntilReady()}). Waits, for example right after sign in.
-     *
-     * @return this page
-     * @throws AssertionError if the home page is not shown
-     */
+    /** Checks the home page is shown and ready: title {@value #PAGE_TITLE}, the dropdown button, then the window. */
     @Override
     public HomePage verifyDisplayed() {
         CommonActions.assertTitle(page, PAGE_TITLE);
@@ -133,38 +102,20 @@ public class HomePage implements PageComponent {
         return this;
     }
 
-    /**
-     * Clicks the Select button of a role ({@link #roleLogin}), waits until the page has loaded, and checks that the
-     * page now shows the role's button ({@link SharedElements#roleButton}), so the next step sees the page of the
-     * new role.
-     *
-     * @param role the role as shown in the Role column, for example "COE", "NBE" or "OEM"
-     * @return this page
-     * @throws AssertionError if the role's button is not shown after the switch
-     */
+    /** Selects a role and checks the page now shows that role's button. */
     public HomePage selectRole(String role) {
         clickAndWait(roleLogin(role));
         CommonActions.assertVisible(shared().textButton(role), "the '" + role + "' role button");
         return this;
     }
 
-    /**
-     * Clicks the button in the Select column of the row whose Name column (first column) is {@code name}.
-     *
-     * @param name the value in the Name column, for example "COE"
-     * @return this page
-     */
+    /** Clicks the Select button of the row whose Name column is {@code name}. */
     public HomePage selectByName(String name) {
         clickAndWait(selectButtonByName(name));
         return this;
     }
 
-    /**
-     * Clicks an element that loads a new page and waits until that page has loaded. The click waits for the
-     * navigation it starts; waitForLoadState then waits for the new document's load event.
-     *
-     * @param element the element to click
-     */
+    /** Clicks an element that loads a new page and waits until that page has loaded. */
     private void clickAndWait(Locator element) {
         element.click();
         page.waitForLoadState();

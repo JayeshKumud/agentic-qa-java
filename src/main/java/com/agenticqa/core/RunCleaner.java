@@ -15,23 +15,15 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 /**
- * Empties the log and report folders of earlier runs ({@code cleanup.folders} in common.properties) before a
- * new run starts, so reports, traces, heal logs and the run log show only the new run, also without
- * {@code mvn clean}. Switch it off for one run with {@code -Dcleanup.beforeRun=false}.
- * <p>
- * The rerun file of {@code -Dcucumber.features=@target/reports/failed-scenarios.txt} is kept: Cucumber reads it
- * after the cleanup, so deleting it would leave nothing to rerun.
+ * Empties the folders in cleanup.folders before a run, so reports and logs show only the new run
+ * (off with -Dcleanup.beforeRun=false). Cucumber rerun files are kept.
  */
 public final class RunCleaner {
 
     /** Utility class, not instantiable. */
     private RunCleaner() {}
 
-    /**
-     * Empties the configured folders, if cleanup is on.
-     *
-     * @return the folders that were emptied
-     */
+    /** Empties the configured folders, if cleanup is on; returns the folders emptied. */
     public static List<Path> clean() {
         if (!Config.isCleanupBeforeRun()) {
             System.out.println("[CLEANUP] off (cleanup.beforeRun=false): reports of earlier runs are kept");
@@ -54,12 +46,7 @@ public final class RunCleaner {
         return cleaned;
     }
 
-    /**
-     * Deletes everything in a folder except the given files (and the folders that hold them).
-     *
-     * @param folder the folder
-     * @param keep   files to keep
-     */
+    /** Deletes everything in a folder except the given files (and the folders that hold them). */
     static void emptyFolder(Path folder, List<Path> keep) {
         Map<Path, byte[]> kept = new LinkedHashMap<>();
         try {
@@ -83,22 +70,12 @@ public final class RunCleaner {
         }
     }
 
-    /**
-     * A relative path inside the project is safe; absolute paths and paths leaving the project ({@code ..}) are not.
-     *
-     * @param path a normalized path
-     * @return true if it must not be deleted
-     */
+    /** True for absolute paths and paths leaving the project: those are never deleted. */
     static boolean isUnsafe(Path path) {
         return path.isAbsolute() || path.toString().isEmpty() || path.startsWith("..") || path.toString().equals(".");
     }
 
-    /**
-     * Files named in cucumber.features with a leading @ (Cucumber's rerun files).
-     *
-     * @param features the cucumber.features property, may be null
-     * @return the rerun files
-     */
+    /** Files named in cucumber.features with a leading @ (Cucumber's rerun files). */
     static List<Path> rerunFiles(String features) {
         if (features == null || features.isBlank()) return List.of();
         List<Path> files = new ArrayList<>();

@@ -10,36 +10,20 @@ import java.nio.file.Paths;
 import java.util.Map;
 
 /**
- * PLACEHOLDER for the company TestDataSetup, created before every scenario by
- * {@code TestInitializeHooks.setUpBaseData()} with the scenario's context. Paste the real implementation here.
- * <p>
- * Values set in the context here are read by the steps of the same scenario:
- * <pre>
- * context.setZoneId(zoneId);            // here
- * long zoneId = context.getZoneId();    // in a step
- * </pre>
+ * PLACEHOLDER for the company TestDataSetup, created before every scenario with its context; paste the real code here.
  */
 public class TestDataSetup {
 
     private final ScenarioContext context;
 
-    /**
-     * @param context the scenario's shared data, from TestInitializeHooks or PicoContainer
-     */
+    /** @param context the scenario's shared data, from TestInitializeHooks or PicoContainer */
     public TestDataSetup(ScenarioContext context) {
         this.context = context;
     }
 
     /**
-     * Sets the test data paths of a table in the context, each only if its key is in the table. The folder is
-     * testdata.dir in common.properties (src/test/resources/testdata/):
-     * <pre>
-     * | BaseData | xyz        |   -> baseDataPath = src/test/resources/testdata/xyz
-     * | Scenario | scenaro001 |   -> scenarioPath = src/test/resources/testdata/scenaro001
-     * </pre>
-     * {@link #resource(String)} turns one into a file path.
-     *
-     * @param table the Cucumber data table, first column = key, second column = value
+     * Sets baseDataPath / scenarioPath from the table's BaseData / Scenario rows (under testdata.dir), each only if
+     * present; {@link #resource(String)} turns one into a file.
      */
     public void putTestDataPaths(DataTable table) {
         Map<String, String> data = table.asMap(String.class, String.class);
@@ -53,14 +37,7 @@ public class TestDataSetup {
         }
     }
 
-    /**
-     * File path of test data, for example {@code resource(context.getBaseDataPath())}. The path is
-     * relative to the project root, so the run must start there (as mvn test does).
-     *
-     * @param path for example src/test/resources/testdata/xyz
-     * @return the file
-     * @throws IllegalArgumentException if the file does not exist
-     */
+    /** The file of a test data path (relative to the project root); fails if it does not exist. */
     public static Path resource(String path) {
         Path file = Paths.get(path);
         if (!Files.exists(file)) {

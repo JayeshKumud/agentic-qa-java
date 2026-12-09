@@ -40,14 +40,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
- * Cucumber plugin that writes one self-contained run summary: totals, every scenario grouped by feature, and
- * for failures the error, the screenshot and the trace path; plus every healed locator of the run.
- * <p>
- * Register it in {@code @CucumberOptions(plugin = "com.agenticqa.reporting.RunSummaryPlugin:target/reports/run-summary.html")}.
- * Next to the HTML file it writes the same data as JSON (for CI) and prints a one-line summary to the console.
- * Events arrive from parallel threads, so all state is kept in concurrent maps keyed by test case id.
- * A retried scenario is one test case per attempt; only the last attempt counts, and a scenario that passed on
- * retry is reported as such. The scenarios that still failed are also written to {@value #FAILED_FILE}.
+ * Cucumber plugin writing one run summary (HTML and JSON): totals, scenarios by feature, failures with screenshot
+ * and trace, and heals. Only a retried scenario's last attempt counts; still-failed ones go to {@value #FAILED_FILE}.
  */
 public class RunSummaryPlugin implements ConcurrentEventListener {
 
@@ -62,11 +56,7 @@ public class RunSummaryPlugin implements ConcurrentEventListener {
     private final Map<UUID, ScenarioResult> scenarios = new ConcurrentHashMap<>();
     private volatile Instant runStarted = Instant.now();
 
-    /**
-     * Called by Cucumber with the text after the colon in the plugin option.
-     *
-     * @param htmlFile path of the HTML summary to write
-     */
+    /** Called by Cucumber with the HTML file path (the text after the colon in the plugin option). */
     public RunSummaryPlugin(String htmlFile) {
         this.htmlFile = Paths.get(htmlFile);
     }
@@ -141,12 +131,7 @@ public class RunSummaryPlugin implements ConcurrentEventListener {
                 format(wallClock), htmlFile.toAbsolutePath());
     }
 
-    /**
-     * One entry per scenario: a retried scenario ran several times, and only its last attempt counts. Earlier
-     * attempts are kept as the attempt count, so a scenario that passed on retry is reported as flaky.
-     *
-     * @return the last attempt of every scenario
-     */
+    /** The last attempt of every scenario; earlier attempts only count, so a pass on retry shows as flaky. */
     private List<ScenarioResult> lastAttempts() {
         Map<String, List<ScenarioResult>> byScenario = scenarios.values().stream().collect(Collectors.groupingBy(
                 s -> s.testCase.getUri() + ":" + s.testCase.getLocation().getLine()));
@@ -162,13 +147,8 @@ public class RunSummaryPlugin implements ConcurrentEventListener {
     // ---------------------------------------------------------------------------------------------- JSON
 
     /**
-     * The scenarios that still failed after their retries, in Cucumber's rerun format (one feature file per line
-     * with the scenario lines), so exactly those can be run again:
-     * {@code mvn test -Dcucumber.features=@target/reports/failed-scenarios.txt}. Unlike Cucumber's own rerun
-     * plugin, a scenario that passed on retry is not listed. Empty when everything passed.
-     *
-     * @param all the last attempt of every scenario
-     * @return the file content
+     * The scenarios that still failed, in Cucumber's rerun format, for
+     * {@code -Dcucumber.features=@target/reports/failed-scenarios.txt}; a pass on retry is not listed.
      */
     private static String failedList(List<ScenarioResult> all) {
         Map<String, List<Integer>> byFile = new java.util.TreeMap<>();
@@ -354,9 +334,7 @@ public class RunSummaryPlugin implements ConcurrentEventListener {
     }
 
     /**
-     * The error message plus only the frames that point at this project: our own classes and the Gherkin step
-     * (Cucumber prints it as a frame starting with "✽."). Assertion-library and JDK frames are dropped; the full
-     * stack stays in cucumber.html.
+     * The error message with only this project's frames and the Gherkin step; the full stack stays in cucumber.html.
      */
     private static String stack(Throwable error) {
         StringWriter text = new StringWriter();

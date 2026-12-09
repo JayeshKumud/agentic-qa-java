@@ -20,36 +20,15 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * The framework's state of one scenario: the browser page, the self-healing engine, the page objects and the grid
- * picked for each window. The data the steps share is in the test code's {@code ScenarioContext}, which registers
- * itself here ({@link #keep}). Trace and video files are handled by {@link ScenarioArtifacts}. Cucumber's
- * PicoContainer creates one instance per scenario and injects it into every class that asks for it, so parallel
- * scenarios never share a browser or data.
- * <p>
- * The browser context is created lazily, the first time a step asks for the page, in the browser of the current
- * worker thread ({@link BrowserPool}), so API-only scenarios never start a browser. Closing the session closes the
- * context, not the browser. API calls do not go through the session: API classes ({@code ApiFactory}) call their
- * services directly with REST Assured.
- * <p>
- * Thread safety: a scenario runs on one thread from its first hook to its last, and nothing in a session is
- * shared with other scenarios, so parallel scenarios are isolated by construction.
+ * The framework's state of one scenario: browser page, healer, page objects and grid choices (test data is in
+ * ScenarioContext). Pico creates one per scenario; the browser context starts on first use of {@link #page()}.
  */
 public class TestSession {
 
-    /**
-     * The session of the scenario running on each thread. It points to the session PicoContainer created (TestInitializeHooks
-     * binds it before every scenario, {@link #close} removes it), so static code and injected code see the same
-     * session. It is the only ThreadLocal of the session: per-scenario data lives in the session's own fields and
-     * store, so nothing else has to be cleared.
-     */
+    /** The session of the scenario running on each thread, so static code finds it; the only ThreadLocal. */
     private static final ThreadLocal<TestSession> CURRENT = new ThreadLocal<>();
 
-    /**
-     * Files the session kept when it closed.
-     *
-     * @param trace the Playwright trace, or null if none was kept
-     * @param video the video of the page, or null if none was kept
-     */
+    /** The trace and video kept when the session closed; null if not kept. */
     public record SavedFiles(Path trace, Path video) {}
 
     /** Objects that live as long as the scenario, by type ({@link #keep}). */
@@ -65,100 +44,56 @@ public class TestSession {
     private Healer healer;
     private String scenarioName = "scenario";
 
-    /**
-     * Remembers the scenario name; it is used to name the trace file when the scenario fails.
-     *
-     * @param name the Cucumber scenario name
-     */
+    /** Remembers the scenario name, used to name the trace file. */
     public void scenarioName(String name) {
         this.scenarioName = name;
     }
 
-    /**
-     * Keeps an object for the rest of the scenario, so code without it (static helpers) finds it with
-     * {@link #kept}: {@code ScenarioContext} keeps itself here.
-     *
-     * @param type   its type, the lookup key
-     * @param object the object
-     * @param <T>    its type
-     */
+    /** Keeps an object for the scenario, so static code finds it with {@link #kept} (ScenarioContext does this). */
     public synchronized <T> void keep(Class<T> type, T object) {
         kept.put(type, type.cast(object));
     }
 
-    /**
-     * An object kept with {@link #keep}.
-     *
-     * @param type its type
-     * @param <T>  its type
-     * @return the object, or null if none was kept
-     */
+    /** An object kept with {@link #keep}, or null. */
     public synchronized <T> T kept(Class<T> type) {
         return type.cast(kept.get(type));
     }
 
-    /**
-     * The scenario's browser page, created on first use.
-     *
-     * @return this scenario's page
-     */
+    /** The scenario's browser page, created on first use. */
     public synchronized Page page() {
         if (page == null) page = context().newPage();
         return page;
     }
 
-    /**
-     * Tells whether a page was opened, so hooks never create one just to take a screenshot.
-     *
-     * @return true if page() was called before
-     */
+    /** True if a page was opened, so hooks never open one just for a screenshot. */
     public synchronized boolean hasPage() {
         return page != null;
     }
 
-    /**
-     * The self-healing engine of this scenario, created on first use.
-     *
-     * @return this scenario's healer
-     */
+    /** The scenario's self-healing engine, created on first use. */
     public synchronized Healer healer() {
         if (healer == null) healer = new Healer();
         return healer;
     }
 
-    /**
-     * Locators healed in this scenario, without creating a healer just to ask.
-     *
-     * @return the heals, empty if none
-     */
+    /** Locators healed in this scenario; empty if none. */
     public synchronized List<HealEvent> healEvents() {
         return healer == null ? List.of() : healer.events();
     }
 
-    /**
-     * The last element lookups of this scenario, oldest first (see {@link Healer#lookups()}).
-     *
-     * @return an unmodifiable list, empty if no page object looked up an element
-     */
+    /** The last element lookups of this scenario, oldest first. */
     public synchronized List<ElementLookup> elementLookups() {
         return healer == null ? List.of() : healer.lookups();
     }
 
-    /**
-     * Makes this the current session of this thread, so {@link #current()} finds it. TestInitializeHooks calls it before every
-     * scenario; {@link #close} undoes it.
-     */
+    /** Makes this the current session of this thread; TestInitializeHooks calls it, {@link #close} undoes it. */
     public void bindToCurrentThread() {
         CURRENT.set(this);
     }
 
     /**
-     * The session of the scenario running on this thread, for code that PicoContainer does not create (static
-     * helpers, listeners, page factories). Injected classes can keep receiving the session in their constructor;
-     * both are the same object.
-     *
-     * @return the current session
-     * @throws IllegalStateException if no scenario is running on this thread
+     * The session of the scenario on this thread, for code Pico does not create; the same object Pico injects.
+     * Fails if no scenario is running on this thread.
      */
     public static TestSession current() {
         TestSession session = CURRENT.get();
@@ -169,25 +104,12 @@ public class TestSession {
         return session;
     }
 
-    /**
-     * The browser page of the scenario running on this thread, opened on first use.
-     *
-     * @return the current scenario's page
-     * @throws IllegalStateException if no scenario is running on this thread
-     */
+    /** The browser page of the scenario on this thread, opened on first use. */
     public static Page currentPage() {
         return current().page();
     }
 
-    /**
-     * The scenario's page object of a type, created with {@code create} on first use and reused after that.
-     * Used by {@code PageComponentFactory}; the pages are dropped with the session.
-     *
-     * @param type   the page class, for example HomePage.class
-     * @param create creates the page when this scenario has none of that type yet
-     * @param <T>    the page type
-     * @return the scenario's instance of that page
-     */
+    /** The scenario's page object of a type, created with {@code create} on first use. */
     public synchronized <T extends PageComponent> T pageComponent(Class<T> type, Supplier<T> create) {
         PageComponent existing = pageComponents.get(type);
         if (existing == null) {
@@ -197,40 +119,20 @@ public class TestSession {
         return type.cast(existing);
     }
 
-    /**
-     * Stores a page object that was created elsewhere, for example the page of a window the app opened, so
-     * {@code pages.get(type)} returns it from now on (replacing an earlier one of that type).
-     *
-     * @param type the page class, for example PricePage.class
-     * @param page the page object
-     * @param <T>  the page type
-     * @return the page object
-     */
+    /** Stores a page object made elsewhere (for example a window the app opened), replacing one of that type. */
     public synchronized <T extends PageComponent> T putPageComponent(Class<T> type, T page) {
         pageComponents.put(type, page);
         return page;
     }
 
-    /**
-     * The page object of a type, if this scenario has one already; never creates one.
-     *
-     * @param type the page class
-     * @param <T>  the page type
-     * @return the page object, or null
-     */
+    /** The page object of a type if the scenario has one; never creates one. */
     public synchronized <T extends PageComponent> T knownPageComponent(Class<T> type) {
         return type.cast(pageComponents.get(type));
     }
 
     /**
-     * Makes {@code grid()} of every page object on this window the grid with this column, for windows with several
-     * grids (the step "I use the grid with column ..."). The choice belongs to the window: other windows keep
-     * theirs, and it ends with the scenario.
-     *
-     * It replaces a container chosen with {@link #useGridIn}.
-     *
-     * @param window the window
-     * @param column the header text of a column only that grid has; null = the window's only grid again
+     * On this window, grid() means the grid with this column (step "I use the grid with column ...");
+     * null = its only grid again. Replaces a container choice.
      */
     public synchronized void useGrid(Page window, String column) {
         gridContainers.remove(window);
@@ -239,14 +141,8 @@ public class TestSession {
     }
 
     /**
-     * Makes {@code grid()} of every page object on this window the grid in a container, for windows whose grids no
-     * column tells apart (the step "I use the grid in ..."). The container is a locator name in the locator file of
-     * the page object asking. It replaces a column chosen with {@link #useGrid}; the choice belongs to the window,
-     * like a column.
-     *
-     * @param window        the window
-     * @param containerName the locator name of the element the grid is in, for example "firstGrid"; null = the
-     *                      window's only grid again
+     * On this window, grid() means the grid in this container, a locator name of the page object (step "I use the
+     * grid in ..."); null = its only grid again. Replaces a column choice.
      */
     public synchronized void useGridIn(Page window, String containerName) {
         gridColumns.remove(window);
@@ -254,59 +150,36 @@ public class TestSession {
         else gridContainers.put(window, containerName);
     }
 
-    /**
-     * @param window the window
-     * @return the container locator name chosen with {@link #useGridIn} for that window, or null
-     */
+    /** The container chosen for a window with {@link #useGridIn}, or null. */
     public synchronized String gridContainer(Page window) {
         return gridContainers.get(window);
     }
 
-    /**
-     * The grid container chosen for a window in the scenario running on this thread, for
-     * {@code PageComponent.grid()}.
-     *
-     * @param window the window
-     * @return the container's locator name, or null if none was chosen or no scenario is running on this thread
-     */
+    /** The container chosen for a window in the scenario on this thread, or null. */
     public static String chosenGridContainer(Page window) {
         TestSession session = CURRENT.get();
         return session == null ? null : session.gridContainer(window);
     }
 
-    /**
-     * @param window the window
-     * @return the column chosen with {@link #useGrid} for that window, or null for its only grid
-     */
+    /** The column chosen for a window with {@link #useGrid}, or null. */
     public synchronized String gridColumn(Page window) {
         return gridColumns.get(window);
     }
 
-    /**
-     * The grid column chosen for a window in the scenario running on this thread, for {@code PageComponent.grid()}.
-     *
-     * @param window the window
-     * @return the column, or null if none was chosen or no scenario is running on this thread
-     */
+    /** The column chosen for a window in the scenario on this thread, or null. */
     public static String chosenGridColumn(Page window) {
         TestSession session = CURRENT.get();
         return session == null ? null : session.gridColumn(window);
     }
 
-    /**
-     * The browser context, started on first use.
-     *
-     * @return the scenario's browser context
-     */
+    /** The browser context, started on first use. */
     private synchronized BrowserContext context() {
         if (context == null) startBrowser();
         return context;
     }
 
     /**
-     * Opens a new context in this thread's browser, with tracing switched on, and video recording unless
-     * {@code ui.video} is off. All browser and page settings are applied here, once per scenario; every page and
-     * page object created later inherits them.
+     * Opens a context in this thread's browser with tracing (and video unless ui.video=off) and all page settings.
      */
     private void startBrowser() {
         Browser browser = BrowserPool.browser();
@@ -339,13 +212,8 @@ public class TestSession {
     }
 
     /**
-     * Stops tracing (the zip is kept only when the scenario failed) and closes the context. The page's video is
-     * kept when {@code ui.video} is always, or failed and the scenario failed; its raw recording is always
-     * deleted ({@link ScenarioArtifacts}). The browser stays open for the next scenario on this thread.
-     * Each close is attempted separately so cleanup never hides the real test result.
-     *
-     * @param failed true if the scenario failed
-     * @return the kept trace and video; both null if nothing was kept (passed, or no browser was started)
+     * Saves the trace and video if needed and closes the context; the browser stays for the next scenario.
+     * Each step is tried separately, so cleanup never hides the real result.
      */
     public synchronized SavedFiles close(boolean failed) {
         ScenarioArtifacts artifacts = new ScenarioArtifacts(scenarioName);
@@ -362,11 +230,7 @@ public class TestSession {
         return new SavedFiles(trace, keptVideo);
     }
 
-    /**
-     * Runs cleanup code and ignores failures.
-     *
-     * @param action the cleanup action
-     */
+    /** Runs cleanup code and ignores failures. */
     private static void quietly(Runnable action) {
         try {
             action.run();

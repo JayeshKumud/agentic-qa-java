@@ -23,12 +23,8 @@ import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
 /**
- * ActiveMQ steps on top of {@link MqUtil}. A queue name of {@code "out"} means the out queue (mq.outQueue); any
- * other name is used as written. Texts may hold scenario variables such as {@code ${zoneId}}.
- * <p>
- * "browse" leaves messages on the queue; "read" consumes them. The last message is kept under
- * {@link Keys#MQ_MESSAGE}, the last list under {@link Keys#MQ_MESSAGES}, and the id of the last sent message in the
- * scenario variable {@code mqMessageId}. Scenarios tagged {@code @mq} are skipped unless mq.enabled=true.
+ * ActiveMQ steps on {@link MqUtil}: queue "out" is mq.outQueue; browse keeps messages, read consumes them. The
+ * last message(s) go to the {@link ScenarioContext}; @mq scenarios are skipped unless mq.enabled=true.
  */
 @Slf4j
 public class MqSteps {
@@ -39,12 +35,7 @@ public class MqSteps {
     private final Variables vars;
     private MqUtil mq;
 
-    /**
-     * Receives this scenario's objects from PicoContainer.
-     *
-     * @param context the scenario's shared data
-     * @param vars    the scenario's variables
-     */
+    /** Pico injects the scenario's context and variables. */
     public MqSteps(ScenarioContext context, Variables vars) {
         this.context = context;
         this.vars = vars;
@@ -76,15 +67,7 @@ public class MqSteps {
         log.info("Removed {} message(s) from {}", removed, queueName(queue));
     }
 
-    /**
-     * Sends a text message:
-     * <pre>
-     * When I send to the MQ queue "IN.QUEUE":
-     *   """
-     *   {"orderId": "${orderId}"}
-     *   """
-     * </pre>
-     */
+    /** Sends a text message (a doc string, ${variables} filled in). */
     @When("I send to the MQ queue {string}:")
     public void send(String queue, String body) {
         remember(mq().send(queueName(queue), vars.resolve(body)));
@@ -96,14 +79,7 @@ public class MqSteps {
         remember(mq().send(queueName(queue), vars.resolve(body), Map.of(), vars.resolve(correlationId)));
     }
 
-    /**
-     * Sends a message with properties (usable in selectors); the body is the "body" row:
-     * <pre>
-     * When I send to the MQ queue "IN.QUEUE" with properties
-     *   | orderId | 42              |
-     *   | body    | {"orderId": 42} |
-     * </pre>
-     */
+    /** Sends a message with properties (usable in selectors); the "body" row is the body. */
     @When("I send to the MQ queue {string} with properties")
     public void sendWithProperties(String queue, Map<String, String> rows) {
         String body = vars.resolve(rows.getOrDefault("body", ""));
@@ -124,10 +100,7 @@ public class MqSteps {
         keep(mq().browseAll(queueName(queue)));
     }
 
-    /**
-     * {@code Then the MQ queue "out" has a message containing "42" within 10 seconds}: waits without removing it;
-     * the message is stored under MQ_MESSAGE.
-     */
+    /** Waits for a message containing the text, without removing it, and stores it. */
     @Then("the MQ queue {string} has a message containing {string} within {int} seconds")
     public void waitForContaining(String queue, String part, int seconds) {
         String text = vars.resolve(part);
@@ -149,10 +122,7 @@ public class MqSteps {
         keep(mq().readAll(queueName(queue)));
     }
 
-    /**
-     * Reads one message by JMS selector:
-     * {@code When I read the MQ message matching "orderId = '42'" from the MQ queue "out" within 10 seconds}.
-     */
+    /** Reads (consumes) one message matching a JMS selector, for example "orderId = '42'". */
     @When("I read the MQ message matching {string} from the MQ queue {string} within {int} seconds")
     public void readMatching(String selector, String queue, int seconds) {
         String sel = vars.resolve(selector);
@@ -167,10 +137,7 @@ public class MqSteps {
                 "message with correlation id " + id + " on " + queueName(queue));
     }
 
-    /**
-     * Reads (consumes) the first message whose body contains the text; other messages stay on the queue:
-     * {@code When I read the MQ message containing "42" from the MQ queue "out" within 10 seconds}.
-     */
+    /** Reads (consumes) the first message whose body contains the text; others stay on the queue. */
     @When("I read the MQ message containing {string} from the MQ queue {string} within {int} seconds")
     public void readContaining(String part, String queue, int seconds) {
         String text = vars.resolve(part);

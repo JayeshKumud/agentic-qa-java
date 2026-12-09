@@ -6,25 +6,14 @@ import com.agenticqa.healing.HealingPage;
 import com.microsoft.playwright.Page;
 
 /**
- * The page object of a window without one of its own, for example a report popup the app opened
- * ({@link WindowNavigator#open}, {@link WindowNavigator#switchTo}). It has what every page has: its title, its grid,
- * its dropdown, and {@code verifyDisplayed()}, which waits until the window is ready.
- * <pre>
- * windows.switchTo("Report");
- * windows.current().grid().waitUntilLoaded();
- * </pre>
+ * The page object of a window without its own, for example a report popup: title, grid, dropdown, verifyDisplayed.
  */
 public class GenericPage implements PageComponent {
 
     private final Page plainPage;
     private final Healer healer;
 
-    /**
-     * Wraps a window.
-     *
-     * @param page   the window
-     * @param healer this scenario's healer
-     */
+    /** Wraps a window. */
     public GenericPage(Page page, Healer healer) {
         this.plainPage = HealingPage.plain(page);
         this.healer = healer;

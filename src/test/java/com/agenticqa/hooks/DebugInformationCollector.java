@@ -8,9 +8,8 @@ import io.qameta.allure.Allure;
 import io.restassured.response.Response;
 
 /**
- * Collects what helps to understand a failed scenario and attaches it to Allure as "debug-info": the page's URL
- * and title (if the scenario opened a page) and the last API response ({@link ScenarioContext#getLastResponse()}). Uses
- * {@link TestSession#current()}, so it must run before the browser is closed. Every part is best effort.
+ * Attaches "debug-info" to Allure for a failed scenario: page URL and title, and the last API response. Must run
+ * before the browser closes; best effort.
  */
 @Slf4j
 public class DebugInformationCollector {

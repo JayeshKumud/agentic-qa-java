@@ -10,14 +10,8 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * One browser per worker thread, reused by every scenario that thread runs.
- * <p>
- * Playwright objects must only be used by the thread that created them, and launching a browser is the slowest
- * part of a UI scenario. So each TestNG worker thread gets its own {@link Playwright} and {@link Browser} the
- * first time it needs one, and every scenario on that thread opens a new, isolated {@code BrowserContext} in it
- * (own cookies, storage and trace). With {@code -Dthreads=4} at most four browsers run, however many scenarios
- * there are. A browser that crashed is replaced the next time it is asked for. All browsers are closed when the
- * JVM exits.
+ * One browser per worker thread, reused by its scenarios (Playwright objects are not thread-safe); each scenario
+ * gets its own context. A crashed browser is replaced; all are closed when the JVM exits.
  */
 public final class BrowserPool {
 
@@ -34,11 +28,7 @@ public final class BrowserPool {
     /** The Playwright instance and browser of one thread. */
     private record Worker(Playwright playwright, Browser browser) {}
 
-    /**
-     * The browser of the calling thread, launched on first use.
-     *
-     * @return a connected browser owned by this thread
-     */
+    /** The calling thread's browser, launched on first use. */
     public static Browser browser() {
         Worker worker = WORKER.get();
         if (worker != null && worker.browser().isConnected()) return worker.browser();
@@ -49,12 +39,7 @@ public final class BrowserPool {
         return worker.browser();
     }
 
-    /**
-     * Tells whether pages use the real, maximized window instead of the configured viewport. Only headed runs
-     * can: a headless browser has no window, so it keeps the viewport and screenshots match on every machine.
-     *
-     * @return true if {@code ui.maximize} is on and the run is headed
-     */
+    /** True if ui.maximize is on and the run is headed (a headless browser has no window to maximize). */
     public static boolean maximized() {
         return maximized(Config.isMaximize(), Config.isHeadless());
     }

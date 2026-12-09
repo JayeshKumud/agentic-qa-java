@@ -3,10 +3,7 @@ package com.agenticqa.reporting;
 import lombok.extern.slf4j.Slf4j;
 
 
-/**
- * PLACEHOLDER for the company ArtifactoryPublisher: uploads the reports to JFrog Artifactory in the pipeline
- * ({@code TestRunner.afterSuite}). This version uploads nothing. Paste the real implementation here.
- */
+/** PLACEHOLDER for the company ArtifactoryPublisher (uploads reports in the pipeline); paste the real code here. */
 @Slf4j
 public final class ArtifactoryPublisher {
     /** URL of the published report; set by {@link #publishArtifactoryReports()}. */

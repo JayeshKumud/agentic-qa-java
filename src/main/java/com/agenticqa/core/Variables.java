@@ -6,12 +6,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Named values of one scenario, used to chain requests: a step saves a value from a response (for example a new
- * order id) and later steps use it as {@code ${orderId}} in URLs, request values, headers, files and
- * expectations. PicoContainer creates one instance per scenario and shares it with every step class.
- * <p>
- * {@code {unique}} is also replaced: by one random token per scenario, so test data never collides between
- * parallel scenarios.
+ * Named values of one scenario, used as {@code ${name}} by later steps; {@code {unique}} becomes one random token
+ * per scenario. Pico creates one per scenario.
  */
 public class Variables {
 
@@ -23,13 +19,7 @@ public class Variables {
     private final Map<String, String> values = new LinkedHashMap<>();
     private String token;
 
-    /**
-     * Stores a value.
-     *
-     * @param name  the variable name (letters, digits, _ . -)
-     * @param value the value
-     * @throws IllegalArgumentException if the name has other characters
-     */
+    /** Stores a value; the name may hold letters, digits and _ . - only. */
     public synchronized void put(String name, String value) {
         if (!name.matches("[A-Za-z0-9_.-]+")) {
             throw new IllegalArgumentException("Variable names may only contain letters, digits, _ . and -: " + name);
@@ -37,13 +27,7 @@ public class Variables {
         values.put(name, value);
     }
 
-    /**
-     * Reads a value.
-     *
-     * @param name the variable name
-     * @return the value
-     * @throws IllegalStateException if nothing was saved under that name
-     */
+    /** Reads a value; fails if nothing was saved under that name. */
     public synchronized String get(String name) {
         String value = values.get(name);
         if (value == null) {
@@ -53,33 +37,18 @@ public class Variables {
         return value;
     }
 
-    /**
-     * Reads a value if it exists.
-     *
-     * @param name the variable name
-     * @return the value, or null if nothing was saved under that name
-     */
+    /** Reads a value, or null if nothing was saved under that name. */
     public synchronized String find(String name) {
         return values.get(name);
     }
 
-    /**
-     * The scenario's token, created on first use.
-     *
-     * @return 8 hex characters, the same for the whole scenario
-     */
+    /** The scenario's 8-character token, created on first use. */
     public synchronized String token() {
         if (token == null) token = UniqueData.token();
         return token;
     }
 
-    /**
-     * Replaces {@code {unique}} and every {@code ${name}} in a text.
-     *
-     * @param text the text, may be null
-     * @return the text with all placeholders filled in
-     * @throws IllegalStateException if a referenced variable does not exist
-     */
+    /** Replaces {@code {unique}} and every {@code ${name}} in a text; fails on an unknown variable. */
     public synchronized String resolve(String text) {
         if (text == null) return null;
         String result = text.contains(UNIQUE) ? text.replace(UNIQUE, token()) : text;

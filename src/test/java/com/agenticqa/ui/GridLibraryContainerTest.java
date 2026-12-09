@@ -22,9 +22,8 @@ import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.expectThrows;
 
 /**
- * GridLibrary on a page with two grids that show the same columns, so no column tells them apart: each grid is
- * picked by the element it is in (a locator method of the page object).
- * No application needed.
+ * GridLibrary on two grids with the same columns, each picked by the element it is in (a locator of the page
+ * object). No application needed.
  */
 public class GridLibraryContainerTest {
 

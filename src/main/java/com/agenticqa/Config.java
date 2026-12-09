@@ -17,12 +17,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The run's settings, all through static methods: {@code Config.getBaseUrl()}, {@code Config.get("any.key")}.
- * <p>
- * Values come from common.properties with NAME.properties on top (a key in the environment file wins), both in
- * src/test/resources, loaded once per JVM; ${NAME} / ${NAME:-fallback} placeholders are filled from system properties and
- * environment variables. A -D system property with the same key wins over both files, for example
- * -Dui.headless=false.
+ * The run's settings as static methods: common.properties with &lt;env&gt;.properties on top (src/test/resources),
+ * ${NAME:-fallback} placeholders filled in; a -D property wins, for example -Dui.headless=false.
  */
 public final class Config {
 
@@ -256,8 +252,7 @@ public final class Config {
     public static String getHealingReportDir()  { return get("healing.reportDir", "target/healing"); }
 
     /**
-     * The environment's fingerprint baseline, healing/fingerprints.&lt;env&gt;.json (keep it in git); one per
-     * environment, because each environment's app may differ. {@code healing.fingerprintsFile} overrides it.
+     * The environment's fingerprint baseline, healing/fingerprints.&lt;env&gt;.json; healing.fingerprintsFile overrides it.
      */
     public static String getFingerprintsFile() {
         String file = get("healing.fingerprintsFile");
@@ -265,9 +260,8 @@ public final class Config {
     }
 
     /**
-     * Whether this run writes the baseline: local runs do; a pipeline's (the CI environment variable is set, as
-     * every pipeline sets it) does not, and writes target/healing/fingerprints.&lt;env&gt;.updated.json instead, to
-     * be accepted on purpose ({@code AcceptFingerprints}). {@code healing.updateBaseline} overrides it.
+     * Local runs update the baseline; pipelines (CI set) write fingerprints.&lt;env&gt;.updated.json instead.
+     * healing.updateBaseline overrides it.
      */
     public static boolean isUpdateBaseline() {
         return getBoolean("healing.updateBaseline", !inPipeline(System.getenv("CI")));
@@ -311,21 +305,12 @@ public final class Config {
 
     // ------------------------------------------------------------------ run switches (system properties, environment variables)
 
-    /**
-     * Tells whether only the scenarios enabled by feature flags run ({@code FeatureAwareManager} in TestRunner).
-     *
-     * @return true with {@code -DfeatureAware=true} or the environment variable FEATURE_AWARE=true
-     */
+    /** True with {@code -DfeatureAware=true} or FEATURE_AWARE=true: only flag-enabled scenarios run. */
     public static boolean isFeatureAware() {
         return Boolean.parseBoolean(System.getProperty("featureAware", System.getenv("FEATURE_AWARE")));
     }
 
-    /**
-     * Tells whether the run is in the pipeline: the CI environment variable is set (GitHub Actions, GitLab and the
-     * Jenkins plugins set it), or the environment is ci ({@code -Denv=ci}).
-     *
-     * @return true in the pipeline
-     */
+    /** True in a pipeline: the CI variable is set, or the environment is ci. */
     public static boolean isRunningInPipeline() {
         String ci = System.getenv("CI");
         return (ci != null && !ci.isBlank() && !ci.equalsIgnoreCase("false")) || "ci".equals(getEnvironment());

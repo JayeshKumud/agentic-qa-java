@@ -16,14 +16,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Prepares the Allure and Extent reports when the run starts, before any scenario writes a result: it writes the
- * run's environment (env name, URLs, browser, threads, execution mode, retries) to Allure's
- * {@code environment.properties} and to the Extent report's system info.
- * <p>
- * The results of earlier runs are already gone by then: {@code TestRunner} empties the report folders, including
- * {@value #ALLURE_RESULTS}, before Cucumber starts (see {@code cleanup} in common.properties). Without that,
- * Allure would merge every run it finds there.
- * Listed before the Allure and Extent plugins in {@code @CucumberOptions}, so it runs first.
+ * Writes the run's environment (env, URLs, browser, threads, mode, retries) to Allure and Extent when the run
+ * starts; listed first in @CucumberOptions.
  */
 public class ReportSetupPlugin implements ConcurrentEventListener {
 
@@ -50,11 +44,7 @@ public class ReportSetupPlugin implements ConcurrentEventListener {
         info.forEach((key, value) -> ExtentService.getInstance().setSystemInfo(key, value));
     }
 
-    /**
-     * What the run was executed against, shown in both reports.
-     *
-     * @return label to value, in display order
-     */
+    /** What the run was executed against, label to value, in display order. */
     private static Map<String, String> environment() {
         int retries = Config.getRetryCount();
         String retryTags = Config.getRetryTags();

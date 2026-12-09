@@ -8,12 +8,12 @@ import com.agenticqa.context.ScenarioContext;
 import com.agenticqa.core.TestSession;
 import com.agenticqa.reporting.HealingReportPlugin;
 import com.agenticqa.reporting.TestExecutionResult;
+import com.agenticqa.pages.PageComponentFactory;
 import com.agenticqa.pages.shared.WindowNavigator;
 import com.agenticqa.healing.ElementLookup;
 import com.agenticqa.healing.HealEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.microsoft.playwright.Page;
 import com.aventstack.extentreports.cucumber.adapter.ExtentCucumberAdapter;
 import io.cucumber.java.After;
 import io.cucumber.java.AfterStep;
@@ -35,32 +35,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * The pre and post actions of every scenario and step, adapted from the existing framework's TestInitializeHooks.
- * Differences, because the browser here belongs to the scenario's {@link TestSession} (PicoContainer injects it):
- * <ul>
- *   <li>{@link #bindSession} (order 1) binds the session first, so {@code TestSession.current()} works in every
- *       later hook and step.</li>
- *   <li>BrowserFactory / PageComponentFactory calls are TestSession calls; {@code session.close} stops the trace
- *       and saves the video, so stopTraces is part of {@link #closeBrowser}.</li>
- *   <li>{@code session.close} also deletes this scenario's own raw video recording, never the whole traces or
- *       videos folder (that would delete the files of scenarios running in parallel): {@code RunCleaner} empties
- *       target/artifacts once, before the run.</li>
- *   <li>No ScenarioContext.clear(): the session and its data end with the scenario.</li>
- * </ul>
- * Run order: the order number is the hook's place in the sequence. {@code @Before} runs lowest first (1, 2, 3);
- * {@code @After} runs highest first, so its numbers count down (7 runs first, 1 runs last):
- * <pre>
- * &#64;Before  1   bindSession            session usable by everything after it
- * &#64;Before  2   checkTags              skip or fail early, before any setup work
- * &#64;Before  3   setUpBaseData
- * &#64;AfterStep   afterStep              screenshot of the current window after every step
- * &#64;After   7   attachHealsAndFailureScreenshot   evidence first, while the page is open
- * &#64;After   6   collectDebugInformation           reads the page and the last API response
- * &#64;After   5   saveVideo              failed only: closes the context so the video is complete
- * &#64;After   4   closeBrowser           trace, video (raw recording deleted), close the context
- * &#64;After   2   ServiceCleanup.cleanUp delete the data the steps registered, newest first
- * &#64;After   1   teardownData           delete the zone, then record the result (last, so it has the full duration)
- * </pre>
+ * Before/after hooks of every scenario and step. @Before runs lowest order first (1 bindSession, 2 checkTags,
+ * 3 setUpBaseData); @After runs highest first (7 evidence, 6 debug info, 5 video, 4 closeBrowser, 1 teardownData).
  */
 @Slf4j
 public class TestInitializeHooks {
@@ -73,33 +49,19 @@ public class TestInitializeHooks {
 
     private final TestSession session;
     private final ScenarioContext context;
-    private final WindowNavigator windows;
     private long featureStartTime;
     /** How many element lookups a failed step logs, newest first. */
     private static final int LOOKUPS_LOGGED = 5;
     /** True once the failed step's element lookups were logged; later steps are skipped, not failed. */
     private boolean lookupsLogged;
 
-    /**
-     * Receives this scenario's session and window navigator from PicoContainer.
-     *
-     * @param session the per-scenario session
-     * @param context the scenario's shared data; asked for here so it exists from the first hook on and
-     *                {@code ScenarioContext.current()} finds it
-     * @param windows knows which window the scenario is on, so screenshots show that window
-     */
+    /** Pico injects these; context and windows are asked for so they exist (and register) from the first hook on. */
     public TestInitializeHooks(TestSession session, ScenarioContext context, WindowNavigator windows) {
         this.session = session;
         this.context = context;
-        this.windows = windows;
     }
 
-    /**
-     * Binds the scenario's session to this thread, so {@code TestSession.current()} finds it, and starts the
-     * scenario's clock. Runs first (order 1).
-     *
-     * @param scenario the running scenario
-     */
+    /** Binds the session to this thread so {@code TestSession.current()} works, and starts the clock. Runs first. */
     @Before(order = 1)
     public void bindSession(Scenario scenario) {
         featureStartTime = System.currentTimeMillis();
@@ -107,11 +69,7 @@ public class TestInitializeHooks {
         session.bindToCurrentThread();
     }
 
-    /**
-     * Skips a {@code @MUTED} scenario and fails one without a valid {@code @PRGBATR-} tag, before any setup work.
-     *
-     * @param scenario the running scenario
-     */
+    /** Skips a {@code @MUTED} scenario and fails one without a valid {@code @PRGBATR-} tag. */
     @Before(order = 2)
     public void checkTags(Scenario scenario) {
         List<String> tags = new ArrayList<>(scenario.getSourceTagNames());
@@ -154,19 +112,14 @@ public class TestInitializeHooks {
         // testDataSetup.tieBreak();
     }
 
-    /**
-     * Logs the failed step's element lookups and attaches a screenshot of the window the scenario is on (the home
-     * page, or the window the last switch opened), so a step on a Price Booking or Customer window shows that window.
-     *
-     * @param scenario the running scenario
-     */
+    /** Logs the failed step's element lookups and attaches a screenshot of the current window. */
     @AfterStep
     public void afterStep(Scenario scenario) {
         logElementLookupsOfFailedStep(scenario);
         if (session.hasPage()) {
             try {
                 String screenshotName = scenario.getName().replaceAll(" ", "");
-                byte[] screenshot = currentWindow().screenshot();
+                byte[] screenshot = PageComponentFactory.takeScreenshot(false);   // the visible part, after every step
 
                 scenario.attach(screenshot, "image/png", screenshotName);
             } catch (Exception e) {
@@ -175,22 +128,9 @@ public class TestInitializeHooks {
         }
     }
 
-
     /**
-     * The window the scenario is on ({@link WindowNavigator#current()}); the first window if that one was closed.
-     * Call it only when {@code session.hasPage()}, so no browser is opened for it.
-     */
-    private Page currentWindow() {
-        Page window = windows.current().window();
-        return window.isClosed() ? session.page() : window;
-    }
-
-    /**
-     * When a step fails, logs the elements it looked up last (newest first) to the Extent, Allure and Cucumber
-     * reports and the console: element name, selector, what the lookup found or why healing failed, and how many
-     * elements the selector matches now. A bare Playwright timeout then shows which element it waited for.
-     *
-     * @param scenario the running scenario
+     * When a step fails, logs its last element lookups (newest first) to the reports and console, so a bare
+     * timeout shows which element it waited for.
      */
     private void logElementLookupsOfFailedStep(Scenario scenario) {
         if (lookupsLogged || !scenario.isFailed()) return;
@@ -210,12 +150,7 @@ public class TestInitializeHooks {
         }
     }
 
-    /**
-     * Attaches the healed locators, and a full-page screenshot of the current window if the scenario failed, while
-     * the page is still open.
-     *
-     * @param scenario the finished scenario
-     */
+    /** Attaches the healed locators, and a full-page screenshot if the scenario failed. */
     @After(order = 7)
     public void attachHealsAndFailureScreenshot(Scenario scenario) {
         List<HealEvent> heals = session.healEvents();
@@ -232,7 +167,7 @@ public class TestInitializeHooks {
         }
         if (scenario.isFailed() && session.hasPage()) {
             try {
-                byte[] png = currentWindow().screenshot(new Page.ScreenshotOptions().setFullPage(true));
+                byte[] png = PageComponentFactory.takeScreenshot();   // the whole page
                 scenario.attach(png, "image/png", "failure-screenshot");
             } catch (RuntimeException ignored) {
                 // a missing screenshot must not hide the real failure
@@ -257,11 +192,8 @@ public class TestInitializeHooks {
     }
 
     /**
-     * Closes the scenario's browser context (the browser stays open for the next scenario on this thread). For a
-     * failed scenario, the trace zip and the video are kept, their paths attached, and the files attached to
-     * Allure. Calling it a second time does nothing.
-     *
-     * @param scenario the finished scenario
+     * Closes the scenario's browser context (the browser stays for the next scenario). Keeps the trace and video
+     * of a failed scenario; a second call does nothing.
      */
     @After(order = 4)
     public void closeBrowser(Scenario scenario) {

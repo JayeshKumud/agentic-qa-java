@@ -5,17 +5,10 @@ import com.agenticqa.api.Api;
 
 import java.util.Set;
 
-/**
- * PLACEHOLDER for the company EnergyProfileCalculatorApi, used by {@code TestInitializeHooks.teardownData}. This
- * version calls no service and deletes nothing. Paste the real API class here.
- */
+/** PLACEHOLDER for the company EnergyProfileCalculatorApi (used by teardownData); paste the real class here. */
 @Slf4j
 public class EnergyProfileCalculatorApi implements Api {
-    /**
-     * Deletes the summaries of zones. Placeholder: deletes nothing.
-     *
-     * @param zoneIds the zone ids
-     */
+    /** Deletes the summaries of zones. Placeholder: deletes nothing. */
     public void deleteZoneSummaries(Set<Long> zoneIds) {
         log.warn("EnergyProfileCalculatorApi is a placeholder: summaries of zones {} were not deleted", zoneIds);
     }

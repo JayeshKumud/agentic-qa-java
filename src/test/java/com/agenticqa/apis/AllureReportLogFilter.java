@@ -7,10 +7,7 @@ import io.restassured.response.Response;
 import io.restassured.specification.FilterableRequestSpecification;
 import io.restassured.specification.FilterableResponseSpecification;
 
-/**
- * REST Assured filter, registered once in {@code TestRunner}: attaches every request and its response to the
- * running Allure step as text.
- */
+/** REST Assured filter (registered in TestRunner): attaches every request and response to the Allure step. */
 public class AllureReportLogFilter implements Filter {
 
     @Override

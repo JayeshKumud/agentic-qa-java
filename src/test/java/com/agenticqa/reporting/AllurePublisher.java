@@ -3,10 +3,7 @@ package com.agenticqa.reporting;
 import lombok.extern.slf4j.Slf4j;
 
 
-/**
- * PLACEHOLDER for the company AllurePublisher: publishes the Allure report in the pipeline
- * ({@code TestRunner.afterSuite}). This version publishes nothing. Paste the real implementation here.
- */
+/** PLACEHOLDER for the company AllurePublisher (publishes Allure in the pipeline); paste the real code here. */
 @Slf4j
 public final class AllurePublisher {
     /** URL of the published Allure report; set by {@link #publishAllureReports()}. */

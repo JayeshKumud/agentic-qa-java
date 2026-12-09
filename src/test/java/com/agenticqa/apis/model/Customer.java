@@ -4,10 +4,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
- * A customer, as sent to and returned by the customers service. REST Assured serializes it with Jackson for a
- * request body ({@code CustomerApi.postCustomer(customer)}) and reads responses into it
- * ({@code response.as(Customer.class)}). A null field is left out of the request, so a new customer is sent
- * without an id; unknown response fields are ignored.
+ * A customer as sent to and returned by the service (Jackson); null fields are left out of requests and unknown
+ * response fields are ignored.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -21,25 +19,13 @@ public class Customer {
     /** For Jackson. */
     public Customer() {}
 
-    /**
-     * A customer to create: id and status are set by the service.
-     *
-     * @param name  display name
-     * @param email email address
-     */
+    /** A customer to create; the service sets id and status. */
     public Customer(String name, String email) {
         this.name = name;
         this.email = email;
     }
 
-    /**
-     * A customer with every field, for example one read from the customers page.
-     *
-     * @param id     server-assigned id
-     * @param name   display name
-     * @param email  email address
-     * @param status for example "active"
-     */
+    /** A customer with every field, for example one read from the customers page. */
     public Customer(Long id, String name, String email, String status) {
         this.id = id;
         this.name = name;

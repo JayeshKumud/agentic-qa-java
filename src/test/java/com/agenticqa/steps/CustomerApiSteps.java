@@ -18,32 +18,21 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
 
 /**
- * Steps for the customers REST API, through {@link CustomerApi} from {@link ApiFactory}. Each step stores what it
- * created or changed as "the customer" in the scenario's {@link ScenarioContext}, so GUI steps of the same scenario
- * work on it too. Names are made unique per scenario (a random token is appended), so scenarios can run in
- * parallel against the same app; every customer created is deleted afterwards.
+ * Customer REST API steps; each stores "the customer" in the {@link ScenarioContext} for later GUI steps too.
+ * Names get a unique token so scenarios can run in parallel; created customers are deleted afterwards.
  */
 @Slf4j
 public class CustomerApiSteps {
     private final ScenarioContext context;
     private final ServiceCleanup cleanup;
 
-    /**
-     * Receives this scenario's objects from PicoContainer.
-     *
-     * @param context the scenario's shared data
-     * @param cleanup deletes what the scenario created, after it
-     */
+    /** Pico injects the scenario's context and cleanup. */
     public CustomerApiSteps(ScenarioContext context, ServiceCleanup cleanup) {
         this.context = context;
         this.cleanup = cleanup;
     }
 
-    /**
-     * Creates a customer through the API and remembers it as "the customer".
-     *
-     * @param name the readable name; a unique token is appended and the email is derived from it
-     */
+    /** Creates a customer (name made unique, email derived from it) and remembers it as "the customer". */
     @Given("a customer named {string} exists")
     @When("I create a customer named {string}")
     public void createCustomer(String name) {
@@ -56,11 +45,7 @@ public class CustomerApiSteps {
         log.info("Created {}", customer);
     }
 
-    /**
-     * Changes the status of the customer.
-     *
-     * @param status the new status
-     */
+    /** Changes the status of the customer. */
     @When("I change the customer status to {string}")
     public void changeStatus(String status) {
         Customer current = context.getCustomer();
@@ -79,11 +64,7 @@ public class CustomerApiSteps {
         cleanup.cancel(cleanupKey(current.getId()));
     }
 
-    /**
-     * Checks that GET /customers/{id} returns the customer with the expected status.
-     *
-     * @param status the expected status
-     */
+    /** Checks GET /customers/{id} returns the customer with this status. */
     @Then("the customer can be found by id with status {string}")
     public void findById(String status) {
         Customer expected = context.getCustomer();
@@ -106,24 +87,14 @@ public class CustomerApiSteps {
         assertFalse(listedIds().contains(context.getCustomer().getId()), "Deleted customer still listed");
     }
 
-    /**
-     * Checks the status code of the last API call.
-     *
-     * @param status the expected HTTP status
-     */
+    /** Checks the status code of the last API call. */
     @Then("the API responds with status {int}")
     public void responseStatus(int status) {
         Response response = context.getLastResponse();
         assertEquals(response.getStatusCode(), status, response.getBody().asString());
     }
 
-    /**
-     * Registers a customer for deletion after the scenario. Used by the GUI steps too, for customers added
-     * through the page.
-     *
-     * @param cleanup the scenario's cleanup
-     * @param id      the customer id
-     */
+    /** Registers a customer for deletion after the scenario (GUI steps use it too). */
     static void deleteAfterScenario(ServiceCleanup cleanup, long id) {
         cleanup.add(cleanupKey(id), () -> ApiFactory.getApi(CustomerApi.class).deleteCustomer(id));
     }

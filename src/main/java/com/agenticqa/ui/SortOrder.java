@@ -14,20 +14,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * How values compare when checking a grid column's sorting ({@link GridActions#verifySorted}). No browser: pure
- * functions.
- * <table>
- *   <caption>Kinds</caption>
- *   <tr><th>Kind</th><th>For</th><th>Compares</th></tr>
- *   <tr><td>NUMBER</td><td>{@code 7}, {@code 1,250.50}, {@code -3}, {@code $20}, {@code 15%}</td><td>by value</td></tr>
- *   <tr><td>DATE</td><td>{@code 2026-01-31}, {@code 31/01/2026}, {@code 31 Jan 2026}, {@code 27/05/2011 x1:06}</td>
- *       <td>by date and time (day first by default)</td></tr>
- *   <tr><td>TIME</td><td>{@code 5:22}, {@code K5:22}, {@code 14:05:30}, {@code 2:30 pm}</td><td>by time</td></tr>
- *   <tr><td>TEXT</td><td>{@code abc}, {@code Abd}, {@code Ébe}</td><td>alphabetically, ignoring case and accents</td></tr>
- *   <tr><td>NATURAL</td><td>{@code A1:3}, {@code C10:75}, {@code Item 10}</td><td>text, with the numbers inside as numbers</td></tr>
- * </table>
- * A date or a time is found anywhere in a cell, whatever is around it: {@code 27/05/2011 x1:06} is 27 May 2011,
- * 1:06, and {@code K5:22} is 5:22.
+ * How values compare when checking a column's sort: NUMBER, DATE, TIME, TEXT (case and accents ignored) or
+ * NATURAL (numbers inside as numbers). A date or time is found anywhere in a cell. Pure functions.
  */
 public final class SortOrder {
 
@@ -53,13 +41,7 @@ public final class SortOrder {
     /** In {@code 03/04/2026}: day first (3 April, DMY) or month first (March 4, MDY). */
     public enum DateOrder { DMY, MDY }
 
-    /**
-     * Where a list is out of order: the first pair that is the wrong way round.
-     *
-     * @param position position of the first of the two, from 1, counting the values checked
-     * @param first    the first value
-     * @param second   the value after it
-     */
+    /** The first pair out of order: its position (from 1) and the two values. */
     public record OutOfOrder(int position, String first, String second) {}
 
     private static final List<String> MONTHS =
@@ -75,13 +57,7 @@ public final class SortOrder {
         return collator;
     }
 
-    /**
-     * A kind by name, for steps and tables: number, date, time, text or natural, case ignored.
-     *
-     * @param name the name; empty or "auto" means: work it out from the values
-     * @return the kind, or null for auto
-     * @throws IllegalArgumentException if the name is no kind
-     */
+    /** A kind by name (number, date, time, text, natural; case ignored); empty or "auto" gives null. */
     public static Kind kind(String name) {
         String n = name == null ? "" : name.trim().toLowerCase(Locale.ROOT);
         if (n.isEmpty() || n.equals("auto")) return null;
@@ -93,12 +69,7 @@ public final class SortOrder {
 
     private static final Pattern NUMBER = Pattern.compile("^[+-]?(\\d{1,3}(,\\d{3})+|\\d+)?(\\.\\d+)?$");
 
-    /**
-     * A number shown in a cell ({@code 1,250.50}, {@code -3}, {@code $20}, {@code 15%}).
-     *
-     * @param value the cell's text
-     * @return the number, or null if it is none
-     */
+    /** The number a cell shows (1,250.50, -3, $20, 15%), or null. */
     public static BigDecimal asNumber(String value) {
         String s = value.trim().replaceFirst("^[$€£¥₹]\\s*", "").replaceFirst("\\s*%$", "");
         if (!NUMBER.matcher(s).matches() || !s.matches(".*\\d.*")) return null;
@@ -106,13 +77,7 @@ public final class SortOrder {
     }
 
     /**
-     * The date and time a cell shows, in ms since 1970 (UTC), found anywhere in the cell: {@code 2026-01-31},
-     * {@code 31/01/2026} (also with - or .; {@code order} says which is the day), {@code 31 Jan 2026},
-     * {@code Jan 31, 2026}; then a time after it, if any. {@code asDate("27/05/2011 x1:06")} is 27 May 2011, 1:06.
-     *
-     * @param value the cell's text
-     * @param order which comes first in 03/04/2026
-     * @return the time in ms, or null if the cell shows no date
+     * The date (and time after it) a cell shows, in ms since 1970 UTC, or null; {@code order} says which part is the day.
      */
     public static Long asDate(String value, DateOrder order) {
         String text = joinParts(value);
@@ -123,21 +88,13 @@ public final class SortOrder {
     }
 
     /**
-     * The time a cell shows, in seconds, found anywhere in the cell: {@code 5:22}, {@code 14:05:30},
-     * {@code 14:05:30.250}, {@code 2:30 pm}, also over 24 hours ({@code 27:15}). {@code asTime("K5:22")} is 19320.
-     *
-     * @param value the cell's text
-     * @return seconds since midnight, or null if the cell shows no time
+     * The time a cell shows, in seconds since midnight (also past 24 h), or null: {@code asTime("K5:22")} is 19320.
      */
     public static Integer asTime(String value) {
         return findTime(joinParts(value));
     }
 
-    /**
-     * The value with no spaces or line breaks between digits and the /, ., : or - joining them (a cell built from
-     * several elements shows its date on several lines). Invisible characters are left out first, and look-alike
-     * colons, slashes and dashes read as the plain ones.
-     */
+    /** The value with spaces and line breaks removed between date/time digits, invisible characters dropped. */
     private static String joinParts(String value) {
         return value
                 .replaceAll("\\p{Cf}", "")
@@ -147,13 +104,7 @@ public final class SortOrder {
                 .replaceAll("(\\d)\\s*([/.:-])\\s*(?=\\d)", "$1$2");
     }
 
-    /**
-     * The value in quotes for a message, every character outside plain ASCII written as its code, so invisible
-     * ones show: a value 14, a zero-width space, a line break, then :29 is {@code "14​\n:29"}.
-     *
-     * @param value the value
-     * @return the quoted value
-     */
+    /** The value quoted for a message, non-ASCII characters written as codes so invisible ones show. */
     public static String quoted(String value) {
         StringBuilder out = new StringBuilder("\"");
         for (char c : value.toCharArray()) {
@@ -172,15 +123,7 @@ public final class SortOrder {
         return out.append('"').toString();
     }
 
-    /**
-     * What a date or time cell was read as, for messages ({@code 2011-05-27 09:15}, {@code 05:22}); null for other
-     * kinds, or a value that could not be read.
-     *
-     * @param kind  the kind compared
-     * @param value the cell's text
-     * @param order the date order
-     * @return the reading, or null
-     */
+    /** What a date or time cell was read as, for messages ({@code 2011-05-27 09:15}); null otherwise. */
     public static String readAs(Kind kind, String value, DateOrder order) {
         if (kind == Kind.DATE) {
             Long ms = asDate(value, order);
@@ -270,12 +213,7 @@ public final class SortOrder {
     }
 
     /**
-     * The kind the values look like: all numbers, else all dates, else all times, else NATURAL if any mixes letters
-     * and digits, else TEXT. Empty values are left out.
-     *
-     * @param values the column's values
-     * @param order  the date order
-     * @return the kind
+     * The kind the values look like: numbers, else dates, else times, else NATURAL or TEXT; empty values left out.
      */
     public static Kind detectKind(List<String> values, DateOrder order) {
         List<String> shown = values.stream().map(String::trim).filter(v -> !v.isEmpty()).toList();
@@ -286,11 +224,7 @@ public final class SortOrder {
         return Kind.TEXT;
     }
 
-    /**
-     * Compares two values of a kind: negative if {@code a} comes first in ascending order.
-     *
-     * @throws IllegalArgumentException if one is not of the kind (a date column with "soon")
-     */
+    /** Compares two values of a kind (negative if {@code a} comes first); fails if one is not of the kind. */
     public static int compare(Kind kind, String a, String b, DateOrder order) {
         switch (kind) {
             case NUMBER -> {
@@ -342,16 +276,7 @@ public final class SortOrder {
         return chunks;
     }
 
-    /**
-     * The first pair out of order, or null if the values are sorted. Equal values may be in any order; empty values
-     * are skipped, as grids put them first or last.
-     *
-     * @param values    the column's values, top to bottom
-     * @param direction the expected direction
-     * @param kind      how they compare
-     * @param order     the date order
-     * @return the first pair the wrong way round, or null
-     */
+    /** The first pair out of order, or null; equal values may be in any order, empty ones are skipped. */
     public static OutOfOrder firstOutOfOrder(List<String> values, Direction direction, Kind kind, DateOrder order) {
         List<String> shown = values.stream().map(String::trim).filter(v -> !v.isEmpty()).toList();
         int sign = direction == Direction.ASC ? 1 : -1;

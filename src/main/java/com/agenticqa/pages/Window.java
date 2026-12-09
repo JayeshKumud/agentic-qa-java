@@ -8,16 +8,8 @@ import com.agenticqa.pages.shared.WindowNavigator;
 import java.util.Arrays;
 
 /**
- * The app's windows. {@link WindowNavigator#switchToWindow(Window)} takes only these values, so a test can never
- * pass an unknown window:
- * <pre>
- * windows.switchToWindow(Window.PRICE_BOOKING);     // opens it from the current window's dropdown
- * windows.switchToWindow(Window.CUSTOMER_WINDOW);   // opens it from the Price Booking window's dropdown
- * windows.switchToWindow(Window.UNIQUE_WINDOW);     // from Price Booking; replaces it in the same window
- * windows.switchToWindow(Window.HOME);              // the scenario's first window
- * </pre>
- * Every window except {@link #HOME} is opened by the dropdown option with its {@link #text()}, and that text is also
- * the new window's title. Adding a window: add a value with its exact option text and its page object.
+ * The app's windows, for {@link WindowNavigator#switchToWindow(Window)}. Each but HOME is opened by the dropdown
+ * option with its {@link #text()}, which is also its title.
  */
 public enum Window {
 
@@ -27,10 +19,7 @@ public enum Window {
     PRICE_BOOKING("Price Booking", PricePage.class),
     /** The Customer window: option "Customer Window" of the Price Booking window's dropdown. */
     CUSTOMER_WINDOW("Customer Window", CustomersPage.class),
-    /**
-     * The Unique window: option "Unique Window" of the Price Booking window's dropdown. The app loads it into the
-     * Price Booking window itself, so that window shows Unique afterwards.
-     */
+    /** The Unique window: option "Unique Window" of Price Booking, loaded into the Price Booking window itself. */
     UNIQUE_WINDOW("Unique Window", UniquePage.class);
 
     private final String text;
@@ -52,11 +41,7 @@ public enum Window {
     }
 
     /**
-     * The window with this exact text, for steps that get it from a feature file: {@code Window.of("Price Booking")}.
-     *
-     * @param text the option text, or "Home"
-     * @return the window
-     * @throws IllegalArgumentException if no window has that text (the message lists the known ones)
+     * The window with this exact text, for example {@code Window.of("Price Booking")}; fails listing the known ones.
      */
     public static Window of(String text) {
         return Arrays.stream(values()).filter(w -> w.text.equals(text)).findFirst()

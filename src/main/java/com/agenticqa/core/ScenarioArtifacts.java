@@ -13,15 +13,8 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
 /**
- * The trace and video files of one scenario, kept under target/artifacts when they are useful:
- * <ul>
- *   <li>the Playwright trace only when the scenario failed ({@link #stopTrace});</li>
- *   <li>the page's video when the scenario failed, or always with {@code ui.video=always}; the raw recording
- *       Playwright writes under target/artifacts/videos/recording is always deleted ({@link #keepVideo}).</li>
- * </ul>
- * File names carry a time stamp, the scenario name and the thread name, so parallel or retried scenarios with the
- * same name never overwrite each other's files. Everything is best effort: a file that cannot be saved or deleted
- * never hides the scenario's real result.
+ * Trace and video files of one scenario under target/artifacts: the trace if it failed, the video if it failed
+ * (or ui.video=always). Names carry time, scenario and thread, so parallel runs never collide.
  */
 final class ScenarioArtifacts {
 
@@ -32,20 +25,12 @@ final class ScenarioArtifacts {
 
     private final String scenarioName;
 
-    /**
-     * @param scenarioName the Cucumber scenario name, used in the file names
-     */
+    /** @param scenarioName the Cucumber scenario name, used in the file names */
     ScenarioArtifacts(String scenarioName) {
         this.scenarioName = scenarioName;
     }
 
-    /**
-     * Stops tracing; the trace is written to a zip only when the scenario failed.
-     *
-     * @param context the scenario's browser context
-     * @param failed  true if the scenario failed
-     * @return the trace zip, or null if none was kept
-     */
+    /** Stops tracing; the zip is kept only when the scenario failed (null otherwise). */
     Path stopTrace(BrowserContext context, boolean failed) {
         try {
             if (!failed) {
@@ -61,12 +46,7 @@ final class ScenarioArtifacts {
         }
     }
 
-    /**
-     * The page's video, read before the context closes (afterwards Playwright no longer gives it).
-     *
-     * @param page the scenario's page, or null if none was opened
-     * @return the video, or null when there is no page or video recording is off
-     */
+    /** The page's video, read before the context closes; null without a page or recording. */
     static Video videoOf(Page page) {
         try {
             return page == null ? null : page.video();
@@ -76,12 +56,8 @@ final class ScenarioArtifacts {
     }
 
     /**
-     * Keeps the finished video when the scenario failed or {@code ui.video=always}, then deletes the raw
-     * recording. Call it after the context is closed: closing finishes writing the video.
-     *
-     * @param video  the page's video ({@link #videoOf}), or null
-     * @param failed true if the scenario failed
-     * @return the kept video file, or null if none was kept
+     * Keeps the finished video if needed, then deletes the raw recording. Call it after the context is closed,
+     * which finishes writing the video.
      */
     Path keepVideo(Video video, boolean failed) {
         if (video == null) return null;
@@ -100,10 +76,7 @@ final class ScenarioArtifacts {
         return kept;
     }
 
-    /**
-     * Deletes the raw recording under videos/recording: through Playwright, and if the file is still there, from
-     * disk. Only this scenario's file; parallel scenarios record into the same folder.
-     */
+    /** Deletes this scenario's raw recording only: parallel scenarios record into the same folder. */
     private static void deleteRecording(Video video) {
         Path recording = null;
         try {
@@ -121,12 +94,7 @@ final class ScenarioArtifacts {
     }
 
     /**
-     * Path of a file of this scenario, for example
-     * target/artifacts/traces/2026-11-09_14-05-09_create-and-find-a-customer_TestNG-1.zip
-     *
-     * @param folder    the folder under target/artifacts, for example traces or videos
-     * @param extension the file extension with its dot, for example .zip
-     * @return the file path
+     * Path of a file of this scenario, for example target/artifacts/traces/&lt;time&gt;_&lt;scenario&gt;_&lt;thread&gt;.zip.
      */
     private Path file(String folder, String extension) {
         String slug = scenarioName.toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");

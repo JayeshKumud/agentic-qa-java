@@ -13,23 +13,8 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * The data the steps of one scenario share: the customer it works with, the last API response, the uniques it
- * created, the zone id ... One field per value, with a getter and a setter.
- * <p>
- * PicoContainer creates one per scenario and gives the same instance to every step class and hook that asks for it
- * in its constructor, so parallel scenarios never see each other's data, and nothing has to be cleared after a
- * scenario: the next one gets a new context.
- * <pre>
- * public CustomerApiSteps(ScenarioContext context, ...) { this.context = context; }
- *
- * context.setCustomer(created);                 // one step
- * Customer customer = context.getCustomer();    // a later step, in any step class
- * </pre>
- * Code that PicoContainer does not create (static helpers, collectors) uses {@link #current()}.
- * <p>
- * Framework state (browser page, healer, page objects, grid choices) is in {@link TestSession}, not here.
- * Adding a value: a private field and its getter and setter (an {@code add...} method for a list, a
- * {@code put...} method for a map).
+ * The data the steps of one scenario share: one field per value, with a getter and a setter. Pico creates one per
+ * scenario, so nothing is cleared; static code uses {@link #current()}. Framework state is in {@link TestSession}.
  */
 public class ScenarioContext {
 
@@ -66,23 +51,12 @@ public class ScenarioContext {
     /** The MQ messages the last "read all" or "browse all" step returned ({@code MqSteps}). */
     private List<MqMessage> mqMessages = new ArrayList<>();
 
-    /**
-     * Created by PicoContainer once per scenario. It registers itself in the scenario's session, so
-     * {@link #current()} finds this same instance.
-     *
-     * @param session the scenario's session
-     */
+    /** Created by Pico once per scenario; registers itself in the session so {@link #current()} finds it. */
     public ScenarioContext(TestSession session) {
         session.keep(ScenarioContext.class, this);
     }
 
-    /**
-     * The context of the scenario running on this thread, for code that PicoContainer does not create (static
-     * helpers, collectors). Step classes and hooks receive it in their constructor instead; both are the same object.
-     *
-     * @return the current scenario's context
-     * @throws IllegalStateException if no scenario is running on this thread
-     */
+    /** The context of the scenario on this thread, for code Pico does not create; fails outside a scenario. */
     public static ScenarioContext current() {
         ScenarioContext context = TestSession.current().kept(ScenarioContext.class);
         if (context == null) {

@@ -22,9 +22,8 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
 
 /**
- * Steps for the customers page. Data is usually prepared through the API ({@link CustomerApi}, fast and reliable)
- * and then checked in the browser; only the behaviour under test goes through the UI. GUI and API steps share
- * "the customer" through the scenario's {@link TestSession} ({@link ScenarioContext#getCustomer()}).
+ * Customers page steps. Data is usually prepared through the API and checked in the browser; "the customer" is
+ * shared with the API steps through {@link ScenarioContext#getCustomer()}.
  */
 public class CustomerUiSteps {
 
@@ -33,15 +32,7 @@ public class CustomerUiSteps {
     private final ServiceCleanup cleanup;
     private final Pages pages;
 
-    /**
-     * Receives this scenario's objects from PicoContainer.
-     *
-     * @param session the per-scenario session
-     * @param context the scenario's shared data
-     * @param cleanup deletes what the scenario created, after it
-     * @param pages   the scenario's page objects, each created on first use (API-only scenarios never start a
-     *                browser)
-     */
+    /** Pico injects these; page objects are created on first use, so API-only scenarios never start a browser. */
     public CustomerUiSteps(TestSession session, ScenarioContext context, ServiceCleanup cleanup, Pages pages) {
         this.session = session;
         this.context = context;
@@ -49,11 +40,7 @@ public class CustomerUiSteps {
         this.pages = pages;
     }
 
-    /**
-     * Creates several customers through the API whose names share one unique tag.
-     *
-     * @param count how many customers to create
-     */
+    /** Creates {@code count} customers through the API whose names share one unique tag. */
     @Given("{int} customers share a unique name tag")
     public void customersWithTag(int count) {
         String tag = "Batch " + UniqueData.token();
@@ -66,11 +53,7 @@ public class CustomerUiSteps {
         context.setNameTag(tag);
     }
 
-    /**
-     * Adds a customer through the form, then finds its id via search and remembers it as "the customer".
-     *
-     * @param name the readable name; a unique token is appended and the email is derived from it
-     */
+    /** Adds a customer through the form, finds its id via search and remembers it as "the customer". */
     @When("I add a customer named {string} through the form")
     public void addThroughForm(String name) {
         String unique = UniqueData.uniqueName(name);
@@ -114,11 +97,7 @@ public class CustomerUiSteps {
         pages.customers().previousPage();
     }
 
-    /**
-     * Checks that the results contain exactly the customer, with all columns correct.
-     *
-     * @param status the expected status column
-     */
+    /** Checks the results hold exactly the customer, every column correct. */
     @Then("the results show only that customer with status {string}")
     public void onlyThatCustomer(String status) {
         Customer expected = context.getCustomer();
@@ -137,12 +116,7 @@ public class CustomerUiSteps {
         assertThat(pages.customers().rows).hasCount(0);
     }
 
-    /**
-     * Checks the number of rows and the page indicator.
-     *
-     * @param count     expected rows on this page
-     * @param indicator expected text, for example "Page 1 of 2"
-     */
+    /** Checks the number of rows and the page indicator (for example "Page 1 of 2"). */
     @Then("the page shows {int} customer(s) and {string}")
     public void pageShows(int count, String indicator) {
         assertThat(pages.customers().rows).hasCount(count);
@@ -150,11 +124,7 @@ public class CustomerUiSteps {
     }
 
     /**
-     * Simulates a release that renamed an element id: from now on every HTML page the browser loads in this
-     * scenario has the id replaced. The app itself is not changed.
-     *
-     * @param from the id the page object uses
-     * @param to   the new id
+     * Simulates a release that renamed an id: every page loaded in this scenario gets {@code from} replaced by {@code to}.
      */
     @Given("the app's HTML renames the id {string} to {string}")
     public void renameId(String from, String to) {
@@ -169,12 +139,7 @@ public class CustomerUiSteps {
         });
     }
 
-    /**
-     * Checks that a locator was healed in this scenario, and to which selector.
-     *
-     * @param description the element's readable name, for example "search input"
-     * @param selector    the expected replacement selector
-     */
+    /** Checks an element (by readable name) was healed in this scenario, to this selector. */
     @Then("the {string} locator was healed to {string}")
     public void locatorHealed(String description, String selector) {
         List<HealEvent> heals = session.healEvents();

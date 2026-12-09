@@ -11,66 +11,30 @@ import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.options.WaitForSelectorState;
 import org.testng.Assert;
 
-/**
- * Buttons that are the same on every page, clicked in the window passed in, so page objects need no code for
- * them (moving between windows is {@link WindowNavigator}'s job):
- * <pre>
- * Page help = CommonActions.openHelp(session.page(), session.healer());  // opens help in a new page
- * CommonActions.openKeyboardShortcuts(pricePage.page(), session.healer()); // Price window
- * </pre>
- * Their locators live once in {@link SharedElements}. Lookups go through the scenario's healer like every
- * other element, so a button that is not found is listed in the failure report with its selector.
- */
+/** Buttons that are the same on every page (help, shortcuts, log out) and clear TestNG checks for any window. */
 public final class CommonActions {
 
     private CommonActions() {}
 
-    /**
-     * Clicks the help button ({@link SharedElements#helpButton}), which opens help in a new browser page, and
-     * waits until that page has loaded.
-     *
-     * @param page   the window to click it in
-     * @param healer this scenario's healer ({@code session.healer()})
-     * @return the help page; the window it was opened from stays as it was
-     */
+    /** Clicks help, which opens a new page, and returns that page once it has loaded. */
     public static Page openHelp(Page page, Healer healer) {
         Page help = HealingPage.plain(page).waitForPopup(() -> new SharedElements(page, healer).helpButton.click());
         help.waitForLoadState();
         return help;
     }
 
-    /**
-     * Clicks the keyboard shortcuts button ({@link SharedElements#keyboardShortcutsButton}).
-     *
-     * @param page   the window to click it in
-     * @param healer this scenario's healer ({@code session.healer()})
-     */
+    /** Clicks the keyboard shortcuts button in the given window. */
     public static void openKeyboardShortcuts(Page page, Healer healer) {
         new SharedElements(page, healer).keyboardShortcutsButton.click();
     }
 
-    /**
-     * Logs out from the home page, the only page with the log out button: clicks it
-     * ({@link SharedElements#logoutButton}), then checks that the login page is shown in the home window
-     * ({@link LoginPage#verifyDisplayed()}): {@code CommonActions.logout(pages.home())}.
-     *
-     * @param home the home page
-     * @return the login page, already checked
-     * @throws AssertionError if the login page is not shown after log out
-     */
+    /** Logs out from the home page and returns the checked login page. */
     public static LoginPage logout(HomePage home) {
         home.shared().logoutButton.click();
         return new LoginPage(home.window(), home.healer()).verifyDisplayed();
     }
 
-    /**
-     * Waits until an element is visible, up to ui.waits.assertionMs, and fails with a clear TestNG message (not a
-     * Playwright timeout) if it does not appear: {@code CommonActions.assertVisible(button, "the COE role button")}.
-     *
-     * @param element the element that must be shown
-     * @param what    what it is, for the failure message
-     * @throws AssertionError if the element is not visible in time
-     */
+    /** Waits up to ui.waits.assertionMs for an element to be visible, else fails with a TestNG message naming it. */
     public static void assertVisible(Locator element, String what) {
         try {
             element.waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.VISIBLE)
@@ -81,15 +45,7 @@ public final class CommonActions {
         }
     }
 
-    /**
-     * Checks the browser page title (the text in the tab). Waits up to ui.waits.assertionMs for it, because apps
-     * often set the title by script a moment after the page has loaded, then asserts it with TestNG:
-     * {@code CommonActions.assertTitle(page, "Price Booking")}.
-     *
-     * @param page     the window whose title to check
-     * @param expected the title, exactly
-     * @throws AssertionError if the title is not {@code expected} in time; the message shows the title found
-     */
+    /** Waits up to ui.waits.assertionMs for the window title (often set by script), then asserts it. */
     public static void assertTitle(Page page, String expected) {
         try {
             page.waitForFunction("t => document.title === t", expected,

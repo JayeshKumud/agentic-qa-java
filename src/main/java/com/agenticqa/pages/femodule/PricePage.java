@@ -22,29 +22,12 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Page object of the Price window, opened with {@code windows.switchToWindow(Window.PRICE_BOOKING)}
- * ({@link WindowNavigator}). Steps talk to this class and never use selectors themselves.
- * <p>
- * Its locators are written here, one field each (a method for one that takes a value), on a self-healing page ({@link HealingPage}); elements that
- * may rightly be missing, and selectors searched inside a grid cell, never heal.
- * <p>
- * The grid's cells of a column in rows you already have, with {@link GridLibrary#cellIn}: call {@code all()} on
- * the cells, not on the rows (an AG Grid row has a pinned and a scrolling part, and only one holds the column):
- * <pre>
- * GridLibrary grid = pricePage.grid().waitUntilLoaded();
- * Locator rows = grid.rows(Map.of("Header 1", "Value A"));
- * for (Locator cell : grid.cellIn(rows, "Header 4").all()) {     // one Header 4 cell per matching row
- *     CommonActions.assertVisible(cell, "a Header 4 cell of the Value A rows");
- * }
- * List&lt;Locator&gt; values = grid.cellIn(rows, "Header 1").all(); // same rows, same order
- * </pre>
+ * Page object of the Price window ({@code windows.switchToWindow(Window.PRICE_BOOKING)}). For cells of rows you
+ * have, use {@code grid.cellIn(rows, header).all()}, not all() on the rows (AG Grid rows have two parts).
  */
 public class PricePage implements PageComponent {
 
-    /**
-     * The browser page title (the tab) of the Price window: the text of the option that opens it
-     * ({@link Window#PRICE_BOOKING}), because {@link WindowNavigator} checks the new window's title against it.
-     */
+    /** The Price window's title: its dropdown option's text, which WindowNavigator checks. */
     public static final String PAGE_TITLE = Window.PRICE_BOOKING.text();
 
     /** The grid column that shows ranges such as "10->20" (see {@link #verifySelectionShown}). */
@@ -87,12 +70,7 @@ public class PricePage implements PageComponent {
     /** The grid rows (a header row has role=row too); never healed. */
     public final Locator rows;
 
-    /**
-     * Wraps the Price window.
-     *
-     * @param page   the Playwright page of the new window
-     * @param healer this scenario's healer
-     */
+    /** Wraps the Price window. */
     public PricePage(Page page, Healer healer) {
         this.page = HealingPage.of(page, healer, this);
         this.plainPage = HealingPage.plain(page);
@@ -118,70 +96,35 @@ public class PricePage implements PageComponent {
         return plainPage;
     }
 
-    /**
-     * The input of a TEST dropdown, by its label.
-     *
-     * @param label the dropdown's label, for example "TEST1" (bookings) or "TEST2" (days)
-     * @return the input
-     */
+    /** The input of a TEST dropdown, by its label: "TEST1" (bookings) or "TEST2" (days). */
     public Locator dropdownInput(String label) {
         return page.locator("div.dropdownk2-container:has(p:text-is('" + label + "')) input[data-testid='dropdownk2-input']");
     }
 
-    /**
-     * An option of the open TEST1/TEST2 dropdown: the li whose p shows its text.
-     *
-     * @param option its text, exactly as shown
-     * @return the option
-     */
+    /** An option of the open TEST1/TEST2 dropdown, by its exact text. */
     public Locator dropdownOption(String option) {
         return page.locator("ul.dropdownK5 li:has(p:text-is('" + option + "'))");
     }
 
-    /**
-     * Clicks the filter button of the Price window.
-     *
-     * @return this page
-     */
+    /** Clicks the filter button of the Price window. */
     public PricePage openFilter() {
         filterButton.click();
         return this;
     }
 
-    /**
-     * Selects bookings in the TEST1 dropdown ({@link #dropdownInput}): opens it and clicks each option, the li whose p shows
-     * that text: {@code pricePage.selectBookings("Value A", "Value B")}. The list is left open; close it with
-     * {@link #closeDropdown()}, or use {@link #applySearchs}.
-     *
-     * @param bookings the option texts, exactly as shown
-     * @return this page
-     */
+    /** Selects options of the TEST1 dropdown and leaves the list open (see {@link #applySearchs}). */
     public PricePage selectBookings(String... bookings) {
         selectFromDropdown(dropdownInput("TEST1"), bookings);
         return this;
     }
 
-    /**
-     * Selects days in the TEST2 dropdown, like {@link #selectBookings}:
-     * {@code pricePage.selectDays("Monday", "Friday")}.
-     *
-     * @param days the option texts, exactly as shown
-     * @return this page
-     */
+    /** Selects options of the TEST2 dropdown, like {@link #selectBookings}. */
     public PricePage selectDays(String... days) {
         selectFromDropdown(dropdownInput("TEST2"), days);
         return this;
     }
 
-    /**
-     * Selects bookings and days, closing each list with Escape: {@code pricePage.applySearchs(List.of("Value A"),
-     * List.of("Monday", "Friday"))}. The bookings list is closed before the days dropdown is opened, so it cannot
-     * cover the days input, and the days list is closed at the end, so the next step sees the page.
-     *
-     * @param bookings the booking texts for the TEST1 dropdown
-     * @param days     the day texts for the TEST2 dropdown
-     * @return this page
-     */
+    /** Selects bookings and days, closing each list with Escape so it never covers the next input. */
     public PricePage applySearchs(List<String> bookings, List<String> days) {
         selectBookings(bookings.toArray(String[]::new));
         closeDropdown();
@@ -190,21 +133,14 @@ public class PricePage implements PageComponent {
         return this;
     }
 
-    /**
-     * Closes the open dropdown list with Escape and waits until it is gone.
-     *
-     * @return this page
-     */
+    /** Closes the open dropdown list with Escape and waits until it is gone. */
     public PricePage closeDropdown() {
         page.keyboard().press("Escape");
         dropdownList.waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.HIDDEN));
         return this;
     }
 
-    /**
-     * Opens a dropdown by clicking its input, then clicks each option. Before every option it checks that the list
-     * is open, and opens it again if a click closed it (some dropdowns close after each choice).
-     */
+    /** Opens a dropdown and clicks each option, reopening the list if a click closed it. */
     private void selectFromDropdown(Locator input, String... options) {
         input.click();
         for (String option : options) {
@@ -213,27 +149,13 @@ public class PricePage implements PageComponent {
         }
     }
 
-    /**
-     * Counts the grid rows ({@code div[role='row']}) after waiting until the first one is visible, because the
-     * grid fills in after the window has loaded and a count does not wait by itself.
-     *
-     * @return the number of rows, a header row included if the grid marks it role=row
-     */
+    /** Counts the grid rows after the first is visible (the grid fills in after load). */
     public int rowCount() {
         rows.first().waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.VISIBLE));
         return rows.count();
     }
 
-    /**
-     * Waits for the grid to load, searches a column for a value and ticks the checkbox in a given column of every
-     * row that shows it: {@code pricePage.checkGridRow("Header 1", "Value A", "Select")}.
-     *
-     * @param searchHeader   the column to search, by its header text, for example "Header 1"
-     * @param value          the value to find in it, exactly as shown
-     * @param checkboxHeader the column that holds the checkbox, by its header text
-     * @return this page
-     * @throws AssertionError if the grid does not load or the value is not in the column
-     */
+    /** Ticks the checkbox in {@code checkboxHeader} of every row whose {@code searchHeader} shows {@code value}. */
     public PricePage checkGridRow(String searchHeader, String value, String checkboxHeader) {
         grid().waitUntilLoaded().elements(Map.of(searchHeader, value), "checkbox", checkboxHeader).all()
                 .forEach(Locator::check);
@@ -241,20 +163,8 @@ public class PricePage implements PageComponent {
     }
 
     /**
-     * Checks that the cell of column {@code targetHeader} in every Price grid row matching {@code match} holds the
-     * div of a selection: for TEST1 the cell's div whose class contains model1, for TEST2 the one whose class
-     * contains model2 ({@link #SELECTION_DIVS}):
-     * {@code pricePage.verifySelectionShown(Map.of("Header 1", "Value A", "Splited", "10"), "TEST1", "Header 4")}.
-     * <p>
-     * The {@value #SPLIT_HEADER} column shows ranges such as "10->20": a single value ("10" or "20") matches a row
-     * if either side is that value, and a range ("10->20") matches only that range. Other columns match as usual.
-     *
-     * @param match        column header text to the value that column must show
-     * @param selection    TEST1 or TEST2 (case ignored)
-     * @param targetHeader the column whose cells must hold the div, for example "Header 4"
-     * @return this page
-     * @throws AssertionError           if no row matches, or a matching cell does not hold the div
-     * @throws IllegalArgumentException if the selection is not TEST1 or TEST2
+     * Checks the {@code targetHeader} cell of every matching row holds the TEST1 (model1) or TEST2 (model2) div.
+     * In {@value #SPLIT_HEADER}, "10" matches either side of "10->20"; a range matches only itself.
      */
     public PricePage verifySelectionShown(Map<String, String> match, String selection, String targetHeader) {
         String divLocator = SELECTION_DIVS.get(selection.trim().toUpperCase(Locale.ROOT));
@@ -294,15 +204,7 @@ public class PricePage implements PageComponent {
     }
 
     /**
-     * The cells of column {@code targetHeader} in the Price grid rows that match {@code match} and are TEST1 rows.
-     * It matches first, then filters: of the rows showing every value of {@code match}, it keeps those whose
-     * {@value #MARKER_HEADER} cell holds a div whose class contains TEST1 ({@link #TEST1_MARKER}):
-     * {@code pricePage.test1Cells(Map.of("Header 1", "Value A"), "Header 2")}.
-     *
-     * @param match        column header text to the value that column must show
-     * @param targetHeader the column whose cells are wanted
-     * @return the cells, one per TEST1 row (use them like any Locator: textContent(), click() ...)
-     * @throws AssertionError if no row matches, or none of the matching rows has the TEST1 div
+     * The {@code targetHeader} cells of the matching rows that are TEST1 rows (their marker cell has the TEST1 div).
      */
     public List<Locator> test1Cells(Map<String, String> match, String targetHeader) {
         GridLibrary grid = grid().waitUntilLoaded();
@@ -324,17 +226,7 @@ public class PricePage implements PageComponent {
         return test1;
     }
 
-    /**
-     * The cells of column {@code header} in the Price grid rows matching {@code match} whose text contains
-     * {@code text} (case-sensitive): {@code pricePage.cellsContaining(Map.of("Header 1", "Value A"), "Range",
-     * "TESTRANGE")}.
-     *
-     * @param match  column header text to the value that column must show
-     * @param header the column to look in
-     * @param text   the text the cell must contain
-     * @return the cells, one per row that has it
-     * @throws AssertionError if no row matches, or none of the matching rows has the text in that column
-     */
+    /** The {@code header} cells of the matching rows that contain {@code text} (case-sensitive), as a list. */
     public List<Locator> cellsContaining(Map<String, String> match, String header, String text) {
         GridLibrary grid = grid().waitUntilLoaded();
         List<Locator> cells = grid.cellIn(grid.rows(match), header).all().stream()
@@ -347,19 +239,8 @@ public class PricePage implements PageComponent {
     }
 
     /**
-     * The same cells as {@link #cellsContaining}, as one filtered Locator instead of a list:
-     * {@code pricePage.cellContaining(Map.of("Header 1", "Value A"), "Range", "TESTRANGE")}. The filter runs in
-     * the browser on every use, so the Locator follows the grid after a refresh. The text is matched the same way:
-     * contained anywhere in the cell, case-sensitive, taken literally.
-     * <p>
-     * It may find several cells: use {@code first()}, {@code nth(i)} or {@code all()} for actions such as click()
-     * or innerText(), which fail on a Locator that finds more than one element.
-     *
-     * @param match  column header text to the value that column must show
-     * @param header the column to look in
-     * @param text   the text the cell must contain
-     * @return the cells (one Locator, one or more cells)
-     * @throws AssertionError if no row matches, or none of the matching rows has the text in that column
+     * Like {@link #cellsContaining}, as one Locator filtered in the browser on every use; it may find several
+     * cells, so use first(), nth(i) or all() for actions.
      */
     public Locator cellContaining(Map<String, String> match, String header, String text) {
         GridLibrary grid = grid().waitUntilLoaded();
@@ -372,22 +253,8 @@ public class PricePage implements PageComponent {
     }
 
     /**
-     * The elements a CSS selector finds inside the {@code header} cells of the Price grid rows matching
-     * {@code match}, at any depth in the cell:
-     * <pre>
-     * pricePage.elementsInCell(Map.of("Header 1", "Value A"), "Header 4", "span.something").first().click();
-     * pricePage.elementsInCell(match, "Header 4", "span[class*='price']");   // class contains "price"
-     * pricePage.elementsInCell(match, "Header 2", "div.badge.active");       // both classes
-     * pricePage.elementsInCell(match, "Header 2", "span[title='Locked']");   // any attribute
-     * </pre>
-     * The Locator is searched again on every use; it may find several elements (one or more per row), so use
-     * {@code first()}, {@code nth(i)} or {@code all()} to act on one.
-     *
-     * @param match    column header text to the value that column must show
-     * @param header   the column whose cells hold the element, for example "Header 4"
-     * @param selector a CSS selector, for example "span.something"
-     * @return the elements (one Locator, one or more elements)
-     * @throws AssertionError if no row matches, or no matching row has such an element in that cell
+     * Elements a CSS selector finds inside the {@code header} cells of the matching rows, for example
+     * {@code elementsInCell(match, "Header 4", "span.something").first().click()}.
      */
     public Locator elementsInCell(Map<String, String> match, String header, String selector) {
         Locator elements = grid().waitUntilLoaded().cells(match, header).locator(selector);
@@ -398,21 +265,8 @@ public class PricePage implements PageComponent {
     }
 
     /**
-     * The checkboxes in column {@code checkboxHeader} of the Price grid rows of the given units whose
-     * {@value #MARKER_HEADER} cell holds a div whose class contains {@code classPart}:
-     * {@code pricePage.checkboxesWithPriceDiv(List.of("TEST1", "TEST2"), "PRICE1", "Select")}.
-     * <p>
-     * For each unit it filters the rows whose {@value #UNIT_HEADER} is that unit to those whose Header 4 cell has the
-     * div, then takes the checkbox in their {@code checkboxHeader} cell. A unit without such a row is skipped.
-     * <p>
-     * The checkbox column must be in the same part of the row as the Price column: on an AG Grid where one of
-     * them is pinned and the other is not, the filtered rows do not contain the checkbox and none is found.
-     *
-     * @param units          the {@value #UNIT_HEADER} values, each one row lookup
-     * @param classPart      the text the div's class must contain, for example "PRICE1" (case-sensitive)
-     * @param checkboxHeader the column that holds the checkbox, by its header text, for example "Select"
-     * @return the checkboxes, of all units together
-     * @throws AssertionError if a unit has no row at all, or no row of any unit has the div (and a checkbox)
+     * The {@code checkboxHeader} checkboxes of each unit's rows whose marker cell has a div with {@code classPart};
+     * units without such a row are skipped. Both columns must be in the same (pinned or not) part of the row.
      */
     public List<Locator> checkboxesWithPriceDiv(List<String> units, String classPart, String checkboxHeader) {
         GridLibrary grid = grid().waitUntilLoaded();
@@ -436,31 +290,19 @@ public class PricePage implements PageComponent {
     }
 
     /**
-     * A case-sensitive pattern for text contained anywhere, special characters taken literally. Playwright runs it
-     * as a JavaScript regex in the browser, so they are escaped one by one (Java's Pattern.quote uses \Q...\E,
-     * which JavaScript does not know).
+     * A case-sensitive "contains" regex for the browser, special characters escaped one by one (JS has no \Q...\E).
      */
     private static Pattern literally(String text) {
         return Pattern.compile(text.replaceAll("[\\\\^$.|?*+()\\[\\]{}]", "\\\\$0"));
     }
 
-    /**
-     * Tells whether a {@value #SPLIT_HEADER} value is the given value or a range with it on either side: "10->20"
-     * has the sides 10 and 20 (numbers by value, so "10.00" counts as 10).
-     */
+    /** True if a split value is {@code value} or a range with it on either side ("10->20"; numbers by value). */
     private static boolean hasSide(String shown, String side) {
         return Arrays.stream(shown.split(Pattern.quote(RANGE)))
                 .anyMatch(part -> GridLibrary.sameValue(part, side));
     }
 
-    /**
-     * Checks that the Price window is shown and ready: its browser page title is {@link #PAGE_TITLE} and its Search
-     * Data button is visible, then the window has finished loading. {@link WindowNavigator} calls it when it opens
-     * the Price window, so the next step only runs once the window's controls are there.
-     *
-     * @return this page
-     * @throws AssertionError if the title or the Search Data button is not shown within ui.waits.assertionMs
-     */
+    /** Checks the Price window is shown: its title and Search Data button, then the window is ready. */
     @Override
     public PricePage verifyDisplayed() {
         CommonActions.assertTitle(page, PAGE_TITLE);
@@ -469,21 +311,13 @@ public class PricePage implements PageComponent {
         return this;
     }
 
-    /**
-     * Maximizes the window on the screen, like its maximize button ({@link BrowserWindow#maximize}).
-     *
-     * @return this page
-     */
+    /** Maximizes the window, like its maximize button. */
     public PricePage maximize() {
         BrowserWindow.maximize(plainPage);
         return this;
     }
 
-    /**
-     * Makes the page fill its window ({@link BrowserWindow#resize}).
-     *
-     * @return this page
-     */
+    /** Makes the page fill its window. */
     public PricePage resize() {
         BrowserWindow.resize(plainPage);
         return this;

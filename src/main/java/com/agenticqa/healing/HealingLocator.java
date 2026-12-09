@@ -13,18 +13,8 @@ import java.lang.reflect.Proxy;
 import java.util.Set;
 
 /**
- * A self-healing {@link Locator} for a locator written in a page object ({@code page.locator("#search-input")} on
- * a {@link HealingPage}). Nothing is looked up when it is created: each browser call ({@code click}, {@code fill},
- * {@code waitFor}, ...) first finds the element through the scenario's {@link Healer}, then runs on what it found.
- * Each chained call ({@code locator}, {@code getBy*}, {@code filter}, {@code first}, {@code nth}, ...) is a new
- * element with its own key, {@code <page class> > <selector>}.
- * <p>
- * Calls that may rightly find nothing never start a heal: {@code count}, {@code isVisible}, {@code isHidden},
- * {@code all}, {@code allInnerTexts}, {@code allTextContents}, {@code evaluateAll}, {@code elementHandles} and a
- * {@code waitFor} for HIDDEN or DETACHED.
- * <p>
- * Playwright's {@code assertThat(locator)} needs Playwright's own locator: use
- * {@link HealingAssertions#assertThat(Locator)}.
+ * A {@link Locator} of a {@link HealingPage} that heals: each action first finds its element through the
+ * {@link Healer}. Calls that may find nothing (count, isVisible, all, waitFor hidden) never start a heal.
  */
 public final class HealingLocator {
 
@@ -37,17 +27,7 @@ public final class HealingLocator {
 
     private HealingLocator() {}
 
-    /**
-     * Wraps a page object's locator so that it heals.
-     *
-     * @param original the Playwright locator
-     * @param page     the window (plain)
-     * @param healer   the scenario's healer
-     * @param owner      the page object's class name, the key's first part
-     * @param pageObject the page object, to name a locator after its field; may be null
-     * @param origin     the page object's line and method, for the report
-     * @return the healing locator
-     */
+    /** Wraps a page object's locator so that it heals. */
     static Locator wrap(Locator original, Page page, Healer healer, String owner, Object pageObject,
                         CallSite origin) {
         String selector = selectorOf(original);
@@ -58,36 +38,19 @@ public final class HealingLocator {
                 new Handler(element, page, healer, owner, inConstructor ? pageObject : null));
     }
 
-    /**
-     * The Playwright locator a healing locator wraps, for code that must never heal or needs Playwright's own
-     * class. A plain locator is returned as it is.
-     *
-     * @param locator a healing or plain locator
-     * @return the plain locator
-     */
+    /** The plain Playwright locator inside a healing one (a plain one is returned as is). */
     public static Locator plain(Locator locator) {
         Handler handler = handlerOf(locator);
         return handler == null ? locator : handler.element.locator();
     }
 
-    /**
-     * Finds a healing locator's element now, healing it if needed, and returns the plain locator that found it (the
-     * healed one after a heal). A plain locator is returned as it is.
-     *
-     * @param locator a healing or plain locator
-     * @return a plain locator
-     */
+    /** Finds the element now (healing if needed) and returns the plain locator that found it. */
     public static Locator resolved(Locator locator) {
         Handler handler = handlerOf(locator);
         return handler == null ? locator : handler.healer.resolve(handler.page, handler.element(locator), true);
     }
 
-    /**
-     * The element definition of a healing locator, for tests and reports.
-     *
-     * @param locator a healing locator
-     * @return its definition, or null for a plain locator
-     */
+    /** The element definition of a healing locator, or null for a plain one. */
     public static ElementDefinition definitionOf(Locator locator) {
         Handler handler = handlerOf(locator);
         return handler == null ? null : handler.element(locator);
@@ -110,12 +73,7 @@ public final class HealingLocator {
         return true;
     }
 
-    /**
-     * The selector inside a Playwright locator ({@code LocatorImpl.toString()} is {@code Locator@<selector>}).
-     *
-     * @param locator a plain locator
-     * @return its selector, which {@code page.locator(selector)} finds again
-     */
+    /** The selector inside a Playwright locator, which {@code page.locator(selector)} finds again. */
     static String selectorOf(Locator locator) {
         String text = String.valueOf(locator);
         return text.startsWith("Locator@") ? text.substring("Locator@".length()) : text;
@@ -129,10 +87,7 @@ public final class HealingLocator {
         return plain;
     }
 
-    /**
-     * An argument for Playwright: a healing locator unwrapped, or a copy of an options object
-     * ({@code new Locator.FilterOptions().setHas(...)}) with its healing locators unwrapped.
-     */
+    /** A Playwright argument with its healing locators unwrapped (also inside options objects). */
     private static Object plainArgument(Object arg) {
         if (arg instanceof Locator locator) return plain(locator);
         if (arg == null || !arg.getClass().getName().startsWith("com.microsoft.playwright.")) return arg;
@@ -167,13 +122,7 @@ public final class HealingLocator {
         }
     }
 
-    /**
-     * The name of the field of {@code pageObject} that holds {@code locator}, or null.
-     *
-     * @param pageObject the page object
-     * @param locator    the healing locator
-     * @return the field's name, for example "searchInput"
-     */
+    /** The name of the page object's field that holds this locator, or null. */
     static String fieldHolding(Object pageObject, Locator locator) {
         for (Class<?> type = pageObject.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
             for (Field field : type.getDeclaredFields()) {
@@ -206,10 +155,7 @@ public final class HealingLocator {
             this.unnamedIn = unnamedIn;
         }
 
-        /**
-         * The element; a locator made in a page object's constructor is first named after the field that holds it
-         * ({@code searchInput} is "search input"), once that field is set.
-         */
+        /** The element; a constructor-made locator is first renamed after its field, once that field is set. */
         ElementDefinition element(Object proxy) {
             Object pageObject = unnamedIn;
             if (pageObject != null) {

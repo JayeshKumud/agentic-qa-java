@@ -7,10 +7,7 @@ import io.restassured.response.Response;
 import io.restassured.specification.FilterableRequestSpecification;
 import io.restassured.specification.FilterableResponseSpecification;
 
-/**
- * REST Assured filter, registered once in {@code TestRunner}: logs every request and its response in the current
- * step of the Extent report. Outside a Cucumber step (no Extent step on this thread) it logs nothing.
- */
+/** REST Assured filter (registered in TestRunner): logs every request and response in the current Extent step. */
 public class ExtentReportLogFilter implements Filter {
 
     @Override

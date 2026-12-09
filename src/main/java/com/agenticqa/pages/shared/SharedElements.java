@@ -11,27 +11,15 @@ import com.microsoft.playwright.options.LoadState;
 import org.testng.Assert;
 
 /**
- * The elements that are not owned by one page (help button, dropdown, buttons by their text, ...), with one method
- * per element, and {@link #waitUntilReady()}, which every page's verifyDisplayed ends with. The windows the dropdown
- * options open are the {@link Window} enum:
- * <pre>
- * pages.home().shared().logoutButton.click();
- * pages.home().shared().dropdownButton.click();
- * pages.home().shared().roleButton(role).click();
- * new SharedElements(page, healer).helpButton.click();
- * </pre>
- * The locators are written here, on a self-healing page ({@link HealingPage}), so healing and the failure report's
- * element lookups work as for every other element.
+ * Elements no single page owns (help, dropdown, text buttons ...), and {@link #waitUntilReady()}, which every
+ * verifyDisplayed ends with: {@code pages.home().shared().logoutButton.click()}.
  */
 public final class SharedElements {
 
     /** Text of the log out button (home page). */
     public static final String LOG_OUT = "Log Out";
 
-    /**
-     * Anything that shows a window is still loading: one selector listing the usual ones. Add the application's own
-     * loader here (comma-separated); remove an entry that permanently matches something on a loaded page.
-     */
+    /** Anything that shows a window is still loading; add the app's own loader here, comma-separated. */
     public static final String LOADING_INDICATORS = "[aria-busy='true'], mat-spinner, mat-progress-spinner, "
             + "mat-progress-bar, .spinner, .loading, .loader, .k-loading-mask, .ngx-spinner-overlay, .blockUI";
 
@@ -60,21 +48,13 @@ public final class SharedElements {
     /** The log out button of the home page: {@code textButton(LOG_OUT)}. */
     public final Locator logoutButton;
 
-    /**
-     * The window's dropdown button. Every window has one, found by its data-testid, whatever its text (Add tool,
-     * Price Booking, ...).
-     */
+    /** The window's dropdown button, found by its data-testid whatever its text. */
     public final Locator dropdownButton;
 
     /** The loading indicators of {@link #LOADING_INDICATORS}, visible or not; never healed. */
     public final Locator loadingIndicators;
 
-    /**
-     * Binds the shared elements to a window.
-     *
-     * @param page   the window to find the elements in
-     * @param healer this scenario's healer
-     */
+    /** Binds the shared elements to a window. */
     public SharedElements(Page page, Healer healer) {
         this.page = HealingPage.of(page, healer, this);
         this.plainPage = HealingPage.plain(page);
@@ -85,67 +65,36 @@ public final class SharedElements {
         this.loadingIndicators = this.plainPage.locator(LOADING_INDICATORS);
     }
 
-    /**
-     * The role button of the home page, shown after a role is selected: {@code textButton(role)}.
-     *
-     * @param role the role, for example "COE"
-     * @return the button
-     */
+    /** The home page's role button, shown after a role is selected. */
     public Locator roleButton(String role) {
         return textButton(role);
     }
 
-    /**
-     * The {@code button type="button" data-testid="button"} whose {@code div} shows a text, for example "Log Out" or
-     * a role such as "COE".
-     *
-     * @param text the text, exactly as shown
-     * @return the button
-     */
+    /** The {@code data-testid="button"} button whose div shows this text, for example "Log Out". */
     public Locator textButton(String text) {
         return page.locator("button[type='button'][data-testid='button']:has(div:text-is('" + quoted(text) + "'))");
     }
 
-    /**
-     * An option of the open dropdown, by its text: the li whose span shows it, for example
-     * {@code Window.PRICE_BOOKING.text()}.
-     *
-     * @param option the option's text, exactly as shown
-     * @return the option
-     */
+    /** An option of the open dropdown, by its exact text. */
     public Locator dropdownOption(String option) {
         return page.locator("ul[aria-label='Dropdown Menu'] li:has(span:text-is('" + quoted(option) + "'))");
     }
 
-    /**
-     * The input of a filter dropdown, by the label above it, for example "TEST1".
-     *
-     * @param label the label, exactly as shown
-     * @return the input
-     */
+    /** The input of a filter dropdown, by the label above it, for example "TEST1". */
     public Locator filterDropdownInput(String label) {
         return page.locator(".main-heading_filter_item .dropdownV2-container:has(p.dropdownV2-label:text-is('"
                 + quoted(label) + "')) input[data-testid='dropdown-v2-input']");
     }
 
     /**
-     * Waits until the window has loaded, shows something, and no loading indicator ({@link #LOADING_INDICATORS}) is
-     * visible, each up to gui.openTimeoutMs. It passes at once on a page that is ready. Call it at the end of a
-     * page's verifyDisplayed, after the checks that prove the new page is there (title, an element only it has):
-     * right after a click no spinner is visible yet either.
-     *
-     * @throws AssertionError if the window stays blank or keeps loading
+     * Waits until the window has loaded, shows something and no loading indicator is visible (each up to
+     * gui.openTimeoutMs). Call it last in verifyDisplayed, after the checks that prove the new page is there.
      */
     public void waitUntilReady() {
         waitUntilReady(Config.getGuiOpenTimeoutMs());
     }
 
-    /**
-     * {@link #waitUntilReady()} with another timeout.
-     *
-     * @param timeoutMs per wait, in ms
-     * @throws AssertionError if the window stays blank or keeps loading
-     */
+    /** {@link #waitUntilReady()} with another timeout per wait, in ms. */
     public void waitUntilReady(double timeoutMs) {
         try {
             plainPage.waitForLoadState(LoadState.LOAD, new Page.WaitForLoadStateOptions().setTimeout(timeoutMs));

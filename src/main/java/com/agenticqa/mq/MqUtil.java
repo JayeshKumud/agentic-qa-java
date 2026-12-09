@@ -25,23 +25,8 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 /**
- * ActiveMQ helper: browse, read (consume) and send queue messages.
- *
- * <p><b>Browse</b> methods look at messages and leave them on the queue. <b>Read</b> methods consume them: a read
- * message is gone from the queue. Selectors are JMS message selectors, for example
- * {@code "JMSCorrelationID = 'abc'"} or {@code "orderId = '42'"} (a message property).
- *
- * <pre>{@code
- * try (MqUtil mq = MqUtil.fromSettings()) {
- *     List<MqMessage> all = mq.browseAll(mq.outQueue());          // look, keep on queue
- *     List<MqMessage> read = mq.readAll(mq.outQueue());           // consume everything
- *     String id = mq.send("IN.QUEUE", "{\"orderId\":42}", Map.of("orderId", "42"));
- *     MqMessage reply = mq.readOne(mq.outQueue(), "JMSCorrelationID = '" + id + "'", 10_000).orElseThrow();
- *     MqMessage match = mq.waitForMessage(mq.outQueue(), m -> m.contains("42"), 10_000).orElseThrow();
- * }
- * }</pre>
- *
- * One instance holds one connection; each call opens and closes its own session. Close the instance when done.
+ * ActiveMQ helper: browse (look, keep), read (consume) and send messages, with JMS selectors such as
+ * {@code "JMSCorrelationID = 'abc'"}. One connection per instance; close it when done.
  */
 @Slf4j
 public class MqUtil implements AutoCloseable {
@@ -52,14 +37,7 @@ public class MqUtil implements AutoCloseable {
     private final String outQueue;
     private final long receiveTimeoutMs;
 
-    /**
-     * Connects to the broker.
-     *
-     * @param url      broker URL, e.g. tcp://host:61616 or https://host:8443
-     * @param username user name
-     * @param password password
-     * @param outQueue default out queue name (may be null)
-     */
+    /** Connects to the broker; {@code outQueue} is the default out queue (may be null). */
     public MqUtil(String url, String username, String password, String outQueue) {
         this(url, username, password, outQueue, 2000);
     }
@@ -70,16 +48,8 @@ public class MqUtil implements AutoCloseable {
     }
 
     /**
-     * Connects to the broker; for ssl:// and https:// URLs the server certificate is checked against the trust store.
-     *
-     * <p>The URL may carry the login: {@code https://user:password@host:8443}. Then that user name and password are
-     * used (instead of the username/password arguments), the broker is called without them in the URL, and only the
-     * URL without them is logged. Percent-escapes in the user name and password are decoded ({@code %40} = {@code @}).
-     *
-     * @param url                broker URL: tcp://host:61616, ssl://host:61617, http://host:8080 or https://host:8443
-     * @param trustStore         trust store file (.jks or .p12) holding the broker's certificate or its CA; null = the
-     *                           JVM's default trust store
-     * @param trustStorePassword trust store password (may be null)
+     * Connects, checking ssl:// and https:// certificates against the trust store (null = the JVM's). A login in the
+     * URL (https://user:password@host) is used instead of the arguments and never logged.
      */
     public MqUtil(String url, String username, String password, String outQueue, long receiveTimeoutMs,
                   String trustStore, String trustStorePassword) {
@@ -105,9 +75,7 @@ public class MqUtil implements AutoCloseable {
         }
     }
 
-    /**
-     * A broker URL split into the URL without the login and the user name and password it carried (null if none).
-     */
+    /** A broker URL split into the URL without its login, and that user name and password (null if none). */
     record BrokerUrl(String url, String username, String password) {
 
         /** Splits {@code scheme://user:password@host...}; a URL without {@code user@} comes back unchanged. */
@@ -144,10 +112,7 @@ public class MqUtil implements AutoCloseable {
         }
     }
 
-    /**
-     * Connects with mq.url, mq.username, mq.password, mq.outQueue, mq.receiveTimeoutMs, mq.trustStore and
-     * mq.trustStorePassword from the settings.
-     */
+    /** Connects with the mq.* settings. */
     public static MqUtil fromSettings() {
         return new MqUtil(Config.require("mq.url"), Config.get("mq.username"), Config.get("mq.password"),
                 Config.get("mq.outQueue"), Config.getInt("mq.receiveTimeoutMs", 2000),
@@ -192,11 +157,7 @@ public class MqUtil implements AutoCloseable {
         return browseAll(queue).size();
     }
 
-    /**
-     * Browses the queue until a message matches, without removing it.
-     *
-     * @return the first matching message, or empty after the timeout
-     */
+    /** Browses until a message matches, without removing it; empty after the timeout. */
     public Optional<MqMessage> waitForMessage(String queue, Predicate<MqMessage> match, long timeoutMs) {
         long end = System.currentTimeMillis() + timeoutMs;
         do {
@@ -222,11 +183,7 @@ public class MqUtil implements AutoCloseable {
         return read(queue, selector, Integer.MAX_VALUE);
     }
 
-    /**
-     * Reads (removes) one message that matches the JMS selector (null = any message).
-     *
-     * @return the message, or empty if none arrived within the timeout
-     */
+    /** Reads (removes) one message matching the selector (null = any); empty after the timeout. */
     public Optional<MqMessage> readOne(String queue, String selector, long timeoutMs) {
         try (Session session = connection.createSession(false, Session.AUTO_ACKNOWLEDGE);
              MessageConsumer consumer = consumer(session, queue, selector)) {
@@ -285,13 +242,7 @@ public class MqUtil implements AutoCloseable {
         return send(queue, text, properties, null);
     }
 
-    /**
-     * Sends a text message.
-     *
-     * @param properties    message properties (usable in selectors)
-     * @param correlationId JMSCorrelationID, or null
-     * @return the JMSMessageID
-     */
+    /** Sends a text message with properties (usable in selectors) and an optional correlation id; returns its id. */
     public String send(String queue, String text, Map<String, ?> properties, String correlationId) {
         try (Session session = connection.createSession(false, Session.AUTO_ACKNOWLEDGE);
              MessageProducer producer = session.createProducer(session.createQueue(queue))) {

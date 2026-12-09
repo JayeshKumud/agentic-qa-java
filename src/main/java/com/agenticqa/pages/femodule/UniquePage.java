@@ -9,11 +9,8 @@ import com.agenticqa.healing.HealingPage;
 import com.microsoft.playwright.Page;
 
 /**
- * The Unique window: option "Unique Window" of the Price Booking window's dropdown. The app loads it into the Price
- * Booking window itself (no new browser window); {@link WindowNavigator} handles that. Open it with
+ * The Unique window, loaded into the Price Booking window itself: open it with
  * {@code windows.switchToWindow(Window.UNIQUE_WINDOW)}, then use {@code pages.unique()}.
- * <p>
- * Its locators are written here, on a self-healing page ({@link HealingPage}).
  */
 public class UniquePage implements PageComponent {
 
@@ -28,12 +25,7 @@ public class UniquePage implements PageComponent {
 
     private final Healer healer;
 
-    /**
-     * Wraps the Unique window.
-     *
-     * @param page   the window the Unique page is shown in
-     * @param healer this scenario's healer
-     */
+    /** Wraps the window the Unique page is shown in. */
     public UniquePage(Page page, Healer healer) {
         this.page = HealingPage.of(page, healer, this);
         this.plainPage = HealingPage.plain(page);
@@ -50,12 +42,7 @@ public class UniquePage implements PageComponent {
         return healer;
     }
 
-    /**
-     * Waits until the Unique window is shown and ready: checks its title, then waits until the window has finished
-     * loading. Add a check of an element only this window has, before the wait, once it has a locator here.
-     *
-     * @return this page
-     */
+    /** Waits until the Unique window is shown (its title) and ready. */
     @Override
     public UniquePage verifyDisplayed() {
         CommonActions.assertTitle(page, PAGE_TITLE);

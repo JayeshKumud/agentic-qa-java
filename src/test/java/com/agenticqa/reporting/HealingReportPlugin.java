@@ -38,14 +38,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
- * Cucumber plugin that writes the self-healing report: target/healing/healing-report.html and .json. It lists the
- * locators to update (with the Playwright code to put in the page object), the heals the {@value #EXPECTED_TAG}
- * scenarios cause on purpose, every heal, and the fingerprints this run added to or changed in the baseline, and
- * prints {@code [HEAL]} lines. Register it in {@code @CucumberOptions(plugin =
- * "com.agenticqa.reporting.HealingReportPlugin:target/healing")}.
- * <p>
- * The heals come from the scenarios' {@value #ATTACHMENT} attachment (TestInitializeHooks). A retried scenario
- * counts with its last attempt only.
+ * Cucumber plugin writing target/healing/healing-report.html and .json: locators to update (with code), expected
+ * and all heals, and baseline changes; prints [HEAL] lines. A retried scenario counts with its last attempt.
  */
 public class HealingReportPlugin implements ConcurrentEventListener {
 
@@ -68,11 +62,7 @@ public class HealingReportPlugin implements ConcurrentEventListener {
     private final Map<String, Attempt> attempts = new ConcurrentHashMap<>();
     private volatile Instant started = Instant.now();
 
-    /**
-     * Called by Cucumber with the text after the colon in the plugin option.
-     *
-     * @param dir the report folder
-     */
+    /** Called by Cucumber with the report folder (the text after the colon in the plugin option). */
     public HealingReportPlugin(String dir) {
         this.dir = Paths.get(dir.isBlank() ? Config.getHealingReportDir() : dir);
     }
@@ -136,12 +126,7 @@ public class HealingReportPlugin implements ConcurrentEventListener {
         }
     }
 
-    /**
-     * Writes healing-report.json and healing-report.html.
-     *
-     * @param dir    the report folder
-     * @param report the report
-     */
+    /** Writes healing-report.json and healing-report.html. */
     static void write(Path dir, Report report) {
         try {
             Files.createDirectories(dir);

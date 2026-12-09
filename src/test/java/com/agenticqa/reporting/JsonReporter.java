@@ -18,11 +18,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Cucumber plugin that builds the test execution summary when the run finishes, from the results
- * {@link TestInitializeHooks} collected: totals and one entry per scenario (test id, status, duration). It writes it
- * to {@value #SUMMARY_FILE}. {@code TestRunner.afterSuite} adds the report URLs and prints it.
- * <p>
- * Register it in {@code @CucumberOptions(plugin = "com.agenticqa.reporting.JsonReporter")}.
+ * Cucumber plugin that writes the test execution summary ({@value #SUMMARY_FILE}) when the run finishes: totals
+ * and one entry per scenario.
  */
 @Slf4j
 public class JsonReporter implements ConcurrentEventListener {

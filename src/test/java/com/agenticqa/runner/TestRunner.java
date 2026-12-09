@@ -27,29 +27,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Entry point for all feature files, adapted from the existing framework's TestRunner. Each Cucumber scenario is
- * its own TestNG test.
- * <ul>
- *   <li>REST Assured, once for every API class (static block): relaxed HTTPS, HTTP client timeouts, and the
- *       Extent and Allure filters that log every request and response.</li>
- *   <li>Feature-aware runs: with -DfeatureAware=true only the scenarios {@link FeatureAwareManager} allows run.</li>
- *   <li>Parallel or sequential, per feature or scenario tag: {@code @Parallel} scenarios run side by side
- *       (-Dthreads=N, default 4, set in pom.xml); {@code @Sequential} scenarios run alone, one after the other,
- *       after the parallel ones. {@code @Sequential} wins when both apply. Untagged scenarios use
- *       {@code execution.defaultMode} of common.properties (parallel).</li>
- *   <li>Before the run, the logs and reports of the previous run are deleted (cleanup in common.properties;
- *       -Dcleanup.beforeRun=false keeps them) and the console output is copied to target/logs/run.log.</li>
- *   <li>After the run, in the pipeline, the reports are published; the test execution summary is printed.</li>
- *   <li>Environment: -Denv=test (dev, test, uat, ci; default dev)</li>
- *   <li>Select scenarios by tag: -Dcucumber.filter.tags="@SerialExecution" or "@smoke and @ui"</li>
- *   <li>Retries of failed scenarios: the retry section of the settings, or -Dretry.count=2
- *       -Dretry.tags="@ui" (see {@link ScenarioRetry})</li>
- *   <li>Run only the scenarios that failed last time (after retries):
- *       -Dcucumber.features=@target/reports/failed-scenarios.txt</li>
- *   <li>Reports in target/reports: run-summary.html (overview, failures, heals), cucumber.html (every step),
- *       extent/index.html (Extent Spark), test-execution-summary.json ({@link JsonReporter}); Allure results in
- *       target/allure-results (mvn allure:report)</li>
- * </ul>
+ * Runs every scenario as its own TestNG test: @Parallel side by side (-Dthreads, default 4), @Sequential alone
+ * afterwards. Options and reports are described in README.md and docs/running-tests.md.
  */
 @CucumberOptions(
         features = "src/test/resources/features",
@@ -82,12 +61,7 @@ public class TestRunner extends AbstractTestNGCucumberTests {
         System.setProperty("aws.java.v1.disableDeprecationAnnouncement", "true");
     }
 
-    /**
-     * All scenarios, or with -DfeatureAware=true only those the feature flags allow. Both data providers below
-     * choose from these.
-     *
-     * @return one row per scenario
-     */
+    /** All scenarios, or with -DfeatureAware=true only those the feature flags allow. */
     @Override
     @DataProvider(parallel = true)
     public Object[][] scenarios() {
@@ -106,9 +80,7 @@ public class TestRunner extends AbstractTestNGCucumberTests {
                 }
                 return featureAwareTestSet.toArray(new Object[0][0]);
             } catch (RuntimeException ex) {
-                // if this exception is thrown, the test run will silently pass
-                // reporting only 1 skipped test.
-                // Instead, we manually exit execution and fail the build.
+                // Thrown here, the run would silently pass with one skipped test, so we exit and fail the build instead.
                 log.error("Some error encountered while retrieving feature flags: {}", ex.getMessage());
                 System.exit(1);
                 return null;
@@ -116,11 +88,7 @@ public class TestRunner extends AbstractTestNGCucumberTests {
         }
     }
 
-    /**
-     * Deletes the Allure results, reports and logs of the previous run (cleanup.folders in common.properties)
-     * and starts the run log. Runs before {@code AbstractTestNGCucumberTests} creates Cucumber (in its
-     * {@code @BeforeClass}), so before any report plugin opens its output file.
-     */
+    /** Empties the previous run's reports and logs and starts the run log, before Cucumber opens any report file. */
     @BeforeSuite(alwaysRun = true)
     public void beforeSuite() {
         log.info("Clearing Existing Allure Reports and Extent Reports");
@@ -148,56 +116,33 @@ public class TestRunner extends AbstractTestNGCucumberTests {
         }
     }
 
-    /**
-     * The scenarios that run in parallel: tagged @Parallel, or untagged when the default mode is parallel.
-     *
-     * @return one row per scenario
-     */
+    /** The scenarios that run in parallel: tagged @Parallel, or untagged when the default mode is parallel. */
     @DataProvider(parallel = true)
     public Object[][] parallelScenarios() {
         return select(Mode.PARALLEL);
     }
 
-    /**
-     * The scenarios that run one at a time: tagged @Sequential, or untagged when the default mode is sequential.
-     *
-     * @return one row per scenario
-     */
+    /** The scenarios that run one at a time: tagged @Sequential, or untagged when the default mode is sequential. */
     @DataProvider(parallel = false)
     public Object[][] sequentialScenarios() {
         return select(Mode.SEQUENTIAL);
     }
 
-    /**
-     * Runs one parallel scenario. A failed scenario can run again ({@link ScenarioRetry}).
-     *
-     * @param pickleWrapper  the scenario
-     * @param featureWrapper its feature
-     */
+    /** Runs one parallel scenario; a failed one may run again ({@link ScenarioRetry}). */
     @Test(groups = "cucumber", description = "Runs parallel Cucumber scenarios", dataProvider = "parallelScenarios",
             retryAnalyzer = ScenarioRetry.class, priority = 0)
     public void runParallelScenario(PickleWrapper pickleWrapper, FeatureWrapper featureWrapper) {
         super.runScenario(pickleWrapper, featureWrapper);
     }
 
-    /**
-     * Runs one sequential scenario, after all parallel ones, with no other scenario running at the same time.
-     *
-     * @param pickleWrapper  the scenario
-     * @param featureWrapper its feature
-     */
+    /** Runs one sequential scenario, after all parallel ones, with nothing else running. */
     @Test(groups = "cucumber", description = "Runs sequential Cucumber scenarios",
             dataProvider = "sequentialScenarios", retryAnalyzer = ScenarioRetry.class, priority = 1)
     public void runSequentialScenario(PickleWrapper pickleWrapper, FeatureWrapper featureWrapper) {
         super.runScenario(pickleWrapper, featureWrapper);
     }
 
-    /**
-     * Disabled: the base class's single test method is replaced by the two above.
-     *
-     * @param pickleWrapper  the scenario
-     * @param featureWrapper its feature
-     */
+    /** Disabled: replaced by the two methods above. */
     @Override
     @Test(enabled = false)
     public void runScenario(PickleWrapper pickleWrapper, FeatureWrapper featureWrapper) {

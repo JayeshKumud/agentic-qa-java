@@ -11,44 +11,25 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * Maximizes and resizes the browser window of any page, for example a window the app opened:
- * <pre>
- * BrowserWindow.maximize(page);   // like the window's maximize button
- * BrowserWindow.resize(page);     // the page fills its window
- * </pre>
- * Playwright has no call to maximize a window, so this uses the Chrome DevTools Protocol: chromium only; other
- * browsers log a note and continue.
+ * Maximizes a page's window and makes the page fill it: {@code BrowserWindow.maximize(page)}, {@code resize(page)}.
+ * Uses the Chrome DevTools Protocol, so chromium only; other browsers log a note.
  */
 public final class BrowserWindow {
 
-    /**
-     * Width and height of each page's window frame (borders, title bar), measured before the window is
-     * maximized, because afterwards window size minus page size is no longer the frame. Weak keys: an entry goes
-     * away with its page; synchronized: scenarios run in parallel.
-     */
+    /** Each page's window frame size, measured before maximizing (weak keys, synchronized for parallel scenarios). */
     private static final Map<Page, int[]> FRAMES = Collections.synchronizedMap(new WeakHashMap<>());
 
     private BrowserWindow() {}
 
-    /**
-     * Maximizes the page's window on the screen, like its maximize button.
-     *
-     * @param page the page whose window to maximize
-     */
+    /** Maximizes the page's window, like its maximize button. */
     public static void maximize(Page page) {
         frame(page);
         setWindowState(page, "maximized");
     }
 
     /**
-     * Makes the page fill its window. Needed when the page has a fixed size ({@code ui.maximize=false}, or the
-     * size the app asked for when it opened the window): the window then grows on maximize, but the page inside
-     * keeps its old size. Without a fixed size the page already follows its window, so nothing is done.
-     * <p>
-     * Playwright un-maximizes the window when it changes the page size, so the window is maximized again
-     * afterwards if it was maximized before.
-     *
-     * @param page the page to resize
+     * Makes a fixed-size page fill its window (it keeps its old size when the window grows), re-maximizing the window
+     * if it was maximized; a page without a fixed size already follows its window.
      */
     public static void resize(Page page) {
         if (page.viewportSize() == null) return;

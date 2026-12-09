@@ -24,17 +24,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * What a test does to a grid's columns, and checks on them: shown, width and resize, filter button, filtering by a
- * value, and sorting. Finding the grid and reading it is {@link GridLibrary}'s; this works on the grid it is given,
- * with the selectors of {@code locators/grid.json}.
- * <pre>
- * GridActions actions = pages.price().grid().waitUntilLoaded().actions();
- * actions.verifyColumnsVisible(List.of("Header 1", "Header 4"));
- * actions.resizeColumn("Header 4", 20, null, null);
- * actions.verifyFilters(Map.of("Header 2", "Value Z"));
- * actions.verifySorting(Map.of("Header 4", Kind.NUMBER, "Header 1", null), DateOrder.DMY);   // null: worked out
- * </pre>
- * Every failure is an AssertionError that names the column and what the grid shows.
+ * Checks on a grid's columns: shown, width and resize, filter, sorting; each failure names the column.
+ * {@code pages.price().grid().waitUntilLoaded().actions().verifySorting(...)}
  */
 @Slf4j
 public final class GridActions {
@@ -69,13 +60,7 @@ public final class GridActions {
 
     // ---------------------------------------------------------------------------------------------------- columns
 
-    /**
-     * Checks that every column is shown (scrolling each into view); fails once, naming all missing ones.
-     *
-     * @param headers the header texts
-     * @return these actions
-     * @throws AssertionError naming the missing columns
-     */
+    /** Checks every column is shown (scrolled into view); fails once, naming all missing ones. */
     public GridActions verifyColumnsVisible(List<String> headers) {
         List<String> missing = new ArrayList<>();
         for (String header : headers) {
@@ -94,13 +79,7 @@ public final class GridActions {
         return this;
     }
 
-    /**
-     * A column's width in px, from its header.
-     *
-     * @param header the column
-     * @return its width
-     * @throws AssertionError if the column is not shown
-     */
+    /** A column's width in px, from its header; fails if the column is not shown. */
     public double columnWidth(String header) {
         Locator cell = grid.headerCell(header);
         waitAttached(cell, "the column '" + header + "' of " + grid.name());
@@ -111,19 +90,8 @@ public final class GridActions {
     }
 
     /**
-     * Drags a column's resize handle by {@code by} px and checks the new width: {@code before + by}, kept within the
-     * column's limits if given (a drag past maxWidth must stop at maxWidth).
-     * <pre>
-     * actions.resizeColumn("Header 4", 40, null, null);    // 100 -> 140
-     * actions.resizeColumn("Header 4", 200, null, 250.0);  // 100 -> 250, not 300
-     * </pre>
-     *
-     * @param header   the column
-     * @param by       px to add; negative narrows it
-     * @param minWidth the column's minWidth, or null
-     * @param maxWidth the column's maxWidth, or null
-     * @return the width before and after: [before, after]
-     * @throws AssertionError if there is no handle, or the width is not the expected one
+     * Drags a column's resize handle by {@code by} px and checks the new width, kept within min/maxWidth if given
+     * (200 px past maxWidth 250 stops at 250). Returns [before, after].
      */
     public double[] resizeColumn(String header, double by, Double minWidth, Double maxWidth) {
         String resize = part("headerResize", "its columns cannot be resized");
@@ -168,14 +136,7 @@ public final class GridActions {
         return new double[] {before, columnWidth(header)};
     }
 
-    /**
-     * Checks that a column cannot be made wider than maxWidth: drags it 50 px past it and checks it stops there. A
-     * column already wider fails.
-     *
-     * @param header   the column
-     * @param maxWidth its maxWidth, in px
-     * @return [before, after]
-     */
+    /** Checks a column stops at maxWidth when dragged 50 px past it; returns [before, after]. */
     public double[] verifyMaxWidth(String header, double maxWidth) {
         double before = columnWidth(header);
         if (before > maxWidth + WIDTH_TOLERANCE) {
@@ -185,14 +146,7 @@ public final class GridActions {
         return resizeColumn(header, Math.ceil(maxWidth - before) + PAST_LIMIT, null, maxWidth);
     }
 
-    /**
-     * Checks that a column cannot be made narrower than minWidth: drags it 50 px past it and checks it stops there.
-     * A column already narrower fails.
-     *
-     * @param header   the column
-     * @param minWidth its minWidth, in px
-     * @return [before, after]
-     */
+    /** Checks a column stops at minWidth when dragged 50 px past it; returns [before, after]. */
     public double[] verifyMinWidth(String header, double minWidth) {
         double before = columnWidth(header);
         if (before < minWidth - WIDTH_TOLERANCE) {
@@ -202,14 +156,7 @@ public final class GridActions {
         return resizeColumn(header, -(Math.ceil(before - minWidth) + PAST_LIMIT), minWidth, null);
     }
 
-    /**
-     * A column's header filter button, with its header scrolled into view and hovered (some themes show it only
-     * then).
-     *
-     * @param header the column
-     * @return the button
-     * @throws AssertionError if grid.json has no headerFilterButton, or the column is not shown
-     */
+    /** A column's filter button, its header scrolled into view and hovered (some themes show it only then). */
     public Locator filterButton(String header) {
         String button = part("headerFilterButton", "its columns have no filter button");
         Locator cell = grid.headerCell(header);
@@ -222,17 +169,8 @@ public final class GridActions {
     // -------------------------------------------------------------------------------------------------- filtering
 
     /**
-     * Filters a column by one of its values and checks the grid then shows only that value in it: opens the column's
-     * filter, unticks "(Select All)" if the filter has it, types the value in its search box if it has one, ticks
-     * the value (a checkbox, tree item or option named it), and checks every value shown in the column. Then puts
-     * the filter back and closes it, so the next column starts from the whole grid. The values are never healed: a
-     * value missing from the filter must fail, not find another checkbox.
-     *
-     * @param header the column
-     * @param value  the value to filter by, exactly as the filter shows it
-     * @return these actions
-     * @throws AssertionError if the filter has no such value (naming what it shows), or the column then shows
-     *                        another value or none
+     * Filters a column by one value and checks the column then shows only that value, then resets the filter.
+     * Values are never healed: a missing one must fail.
      */
     public GridActions verifyFilter(String header, String value) {
         String what = "the column '" + header + "' of " + grid.name();
@@ -265,14 +203,7 @@ public final class GridActions {
         return this;
     }
 
-    /**
-     * Checks each column's filter in turn, as {@link #verifyFilter}; checks all the columns, then fails once,
-     * naming every failure.
-     *
-     * @param columns each header with the value to filter it by
-     * @return these actions
-     * @throws AssertionError naming each column that failed
-     */
+    /** Checks each column's filter as {@link #verifyFilter}; fails once at the end, naming every failure. */
     public GridActions verifyFilters(Map<String, String> columns) {
         if (columns.isEmpty()) throw new IllegalArgumentException("verifyFilters needs at least one column and value");
         List<String> failures = new ArrayList<>();
@@ -351,10 +282,7 @@ public final class GridActions {
         }
     }
 
-    /**
-     * Opens a column's filter and returns where its values are: the open filterPopup (the newest, if several are on
-     * screen), else, when that shows none, the whole window.
-     */
+    /** Opens a column's filter and returns where its values are: the newest filterPopup, else the whole window. */
     private Locator openFilter(String header, String what) {
         filterButton(header).click();
         Page page = grid.page();
@@ -429,17 +357,7 @@ public final class GridActions {
 
     // ---------------------------------------------------------------------------------------------------- sorting
 
-    /**
-     * Sorts a column by clicking its header (its headerLabel) until it is sorted that way. With aria-sort on the
-     * header (AG Grid), that is what says how it is sorted; else its values.
-     *
-     * @param header    the column
-     * @param direction the direction wanted
-     * @param kind      how its values compare, or null to work it out
-     * @param order     the date order, or null for day first
-     * @return these actions
-     * @throws AssertionError if three clicks do not sort it that way
-     */
+    /** Clicks a column's header until it is sorted that way (by aria-sort if present, else its values); 3 tries. */
     public GridActions sortColumn(String header, Direction direction, Kind kind, DateOrder order) {
         Locator cell = grid.headerCell(header);
         CommonActions.assertVisible(cell, "the column '" + header + "' of " + grid.name());
@@ -461,16 +379,8 @@ public final class GridActions {
     }
 
     /**
-     * Checks that a column shows its values sorted that way, top to bottom. Equal values may be in any order; empty
-     * cells are skipped (grids put them first or last).
-     *
-     * @param header    the column
-     * @param direction the direction expected
-     * @param kind      how its values compare, or null to work it out from them
-     * @param order     the date order, or null for day first
-     * @return these actions
-     * @throws AssertionError naming the first two values out of order and listing the column, or if fewer than two
-     *                        values are shown
+     * Checks a column's values are sorted that way, top to bottom; equal values may be in any order, empty cells
+     * are skipped. The failure names the first pair out of order.
      */
     public GridActions verifySorted(String header, Direction direction, Kind kind, DateOrder order) {
         String what = "the column '" + header + "' of " + grid.name();
@@ -510,14 +420,8 @@ public final class GridActions {
     }
 
     /**
-     * Checks the sorting of each column both ways: sorts it ascending and checks its values, then descending and
-     * checks them again. Checks all the columns, then fails once, naming every failure.
-     *
-     * @param columns each header with its kind, or null to work the kind out from the values (in table order: use a
-     *                LinkedHashMap)
-     * @param order   the date order, or null for day first
-     * @return these actions
-     * @throws AssertionError naming each column and direction that failed
+     * Sorts each column ascending then descending and checks both; fails once at the end. A null kind is worked
+     * out from the values; use a LinkedHashMap to keep the order.
      */
     public GridActions verifySorting(Map<String, Kind> columns, DateOrder order) {
         List<String> failures = new ArrayList<>();
@@ -541,12 +445,7 @@ public final class GridActions {
         return this;
     }
 
-    /**
-     * {@link #verifySorting(Map, DateOrder)} for columns whose kinds are all worked out from their values.
-     *
-     * @param headers the columns
-     * @return these actions
-     */
+    /** {@link #verifySorting(Map, DateOrder)} with every kind worked out from the values. */
     public GridActions verifySorting(List<String> headers) {
         Map<String, Kind> columns = new LinkedHashMap<>();
         headers.forEach(header -> columns.put(header, null));
@@ -584,10 +483,7 @@ public final class GridActions {
         return list.toString();
     }
 
-    /**
-     * Why a column was not compared as dates or times, when most of its values read as one but some did not: those
-     * values, so they can be fixed or the kind given. Else an empty string.
-     */
+    /** The values that kept a mostly-date column from being compared as dates, else an empty string. */
     private static String notRead(List<String> values, Kind kind, DateOrder order) {
         if (kind == Kind.NUMBER || kind == Kind.DATE || kind == Kind.TIME) return "";
         for (Kind tried : new Kind[] {Kind.DATE, Kind.TIME}) {

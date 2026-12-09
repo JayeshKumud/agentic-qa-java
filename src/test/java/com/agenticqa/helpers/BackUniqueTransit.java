@@ -10,30 +10,19 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A back unique transit for a time and a comma-separated list of uniques. Each unique that the scenario created
- * earlier (stored by base name, {@link ScenarioContext#putBaseUnique}) is replaced by its registration id; any other
- * value is used as written:
- * <pre>
- * // earlier: context.putBaseUnique("U1", new Unique("REG-1001"));
- * new BackUniqueTransit("10:00", "U1, REG-77").getUniqueRegIds();   // [REG-1001, REG-77]
- * </pre>
- * It finds the running scenario's data with {@link ScenarioContext#current()}, so it can be created anywhere on
- * the scenario's thread, from a step or a helper, without the context being passed in.
+ * A back unique transit: each base name the scenario stored ({@link ScenarioContext#putBaseUnique}) becomes its
+ * registration id, other values stay as written; works anywhere on the scenario's thread.
  */
 @Slf4j
 public class BackUniqueTransit {
 
-    /**
-     * @return the transit time, as given
-     */
+    /** @return the transit time, as given */
     @Getter
     private final String time;
     private final List<String> uniqueRegIds;
 
     /**
-     * @param time      the transit time, as given
-     * @param uniqueIds comma-separated base names or registration ids, for example "U1, U2, REG-77"
-     * @throws IllegalStateException if no scenario is running on this thread
+     * Fails if no scenario is running on this thread; {@code uniqueIds} is comma-separated, for example "U1, REG-77".
      */
     public BackUniqueTransit(String time, String uniqueIds) {
         this.time = time;

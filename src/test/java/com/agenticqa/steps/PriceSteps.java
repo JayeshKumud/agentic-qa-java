@@ -14,27 +14,8 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
 
 /**
- * Steps for the grid of the Price window, always that window's grid ({@code pages.price().grid()}), whichever
- * window the scenario is on. Rows are found by a two-column table (header | value); every row that shows all the
- * values is used:
- * <pre>
- * Then the Price grid is loaded
- * When I check the Price grid rows matching
- *   | Header 1 | Value A |
- *   | Header 2 | Value Z |
- * When I uncheck the Price grid rows matching
- * Then the Price grid rows matching are checked
- * Then the Price grid rows matching are not checked
- * Then in the Price grid rows matching, "Header 2" is "Value Z"
- * Then in the Price grid rows matching, "Range" contains "TESTRANGE"
- * When I check "Select" in the Price grid rows with a "PRICE1" Price div for the units
- *   | TEST1 |
- *   | TEST2 |
- * Then the "Header 4" cells of the Price grid rows matching show the "TEST1" selection
- * Then the Price grid rows matching have "span.something:text-is('TEST')" in column "Header 4"
- * When I click the "link" in column "Header 3" of the Price grid rows matching
- * </pre>
- * For the grid of whichever window the scenario is on, use {@link GridSteps}.
+ * Steps for the Price window's grid ({@code pages.price().grid()}), whatever window the scenario is on; rows are
+ * found by a header | value table. For the current window's grid, use {@link GridSteps}.
  */
 public class PriceSteps {
 
@@ -42,11 +23,7 @@ public class PriceSteps {
 
     private final Pages pages;
 
-    /**
-     * Receives the scenario's page objects from PicoContainer.
-     *
-     * @param pages the scenario's page objects
-     */
+    /** Pico injects the scenario's page objects. */
     public PriceSteps(Pages pages) {
         this.pages = pages;
     }
@@ -62,12 +39,7 @@ public class PriceSteps {
         grid().waitUntilLoaded();
     }
 
-    /**
-     * Ticks the checkboxes of the Price grid rows that show all the table's values:
-     * {@code When I check the Price grid rows matching} + table.
-     *
-     * @param match the table: column header | value
-     */
+    /** Ticks the checkboxes of the matching Price grid rows. */
     @When("I check the Price grid rows matching")
     public void checkMatchingRows(Map<String, String> match) {
         List<Locator> checkboxes = grid().waitUntilLoaded().elements(match, CHECKBOX).all();
@@ -78,12 +50,7 @@ public class PriceSteps {
         }
     }
 
-    /**
-     * Unticks the checkboxes of the Price grid rows that show all the table's values:
-     * {@code When I uncheck the Price grid rows matching} + table.
-     *
-     * @param match the table: column header | value
-     */
+    /** Unticks the checkboxes of the matching Price grid rows. */
     @When("I uncheck the Price grid rows matching")
     public void uncheckMatchingRows(Map<String, String> match) {
         List<Locator> checkboxes = grid().waitUntilLoaded().elements(match, CHECKBOX).all();
@@ -94,12 +61,7 @@ public class PriceSteps {
         }
     }
 
-    /**
-     * Checks that every checkbox of the matching Price grid rows is ticked:
-     * {@code Then the Price grid rows matching are checked} + table.
-     *
-     * @param match the table: column header | value
-     */
+    /** Checks every checkbox of the matching Price grid rows is ticked. */
     @Then("the Price grid rows matching are checked")
     public void matchingRowsAreChecked(Map<String, String> match) {
         List<Locator> checkboxes = grid().waitUntilLoaded().elements(match, CHECKBOX).all();
@@ -109,12 +71,7 @@ public class PriceSteps {
         }
     }
 
-    /**
-     * Checks that no checkbox of the matching Price grid rows is ticked:
-     * {@code Then the Price grid rows matching are not checked} + table.
-     *
-     * @param match the table: column header | value
-     */
+    /** Checks no checkbox of the matching Price grid rows is ticked. */
     @Then("the Price grid rows matching are not checked")
     public void matchingRowsAreNotChecked(Map<String, String> match) {
         List<Locator> checkboxes = grid().waitUntilLoaded().elements(match, CHECKBOX).all();
@@ -124,17 +81,7 @@ public class PriceSteps {
         }
     }
 
-    /**
-     * Checks a column in every Price grid row that shows all the table's values:
-     * <pre>
-     * Then in the Price grid rows matching, "Header 2" is "Value Z"
-     *   | Header 1 | Value A |
-     * </pre>
-     *
-     * @param targetHeader the column to check in those rows
-     * @param expected     the value it must show (spaces around it ignored; numbers by value: 70 is 70.00)
-     * @param match        the table: column header | value
-     */
+    /** Checks a column in every matching Price grid row (spaces ignored, numbers by value). */
     @Then("in the Price grid rows matching, {string} is {string}")
     public void valueInMatchingRowsIs(String targetHeader, String expected, Map<String, String> match) {
         List<String> values = grid().waitUntilLoaded().values(match, targetHeader);
@@ -146,18 +93,7 @@ public class PriceSteps {
     }
 
     /**
-     * Ticks the checkbox in a column of the Price grid rows of the table's units whose Header 4 cell holds a div whose
-     * class contains a text ({@link com.agenticqa.pages.femodule.PricePage#checkboxesWithPriceDiv}); a unit without such a row is
-     * skipped:
-     * <pre>
-     * When I check "Select" in the Price grid rows with a "PRICE1" Price div for the units
-     *   | TEST1 |
-     *   | TEST2 |
-     * </pre>
-     *
-     * @param checkboxHeader the column that holds the checkbox, by its header text
-     * @param classPart      the text the div's class must contain
-     * @param units          the table: one Unit value per line
+     * Ticks {@code checkboxHeader} in each unit's rows whose Header 4 cell has a div with {@code classPart} in its class.
      */
     @When("I check {string} in the Price grid rows with a {string} Price div for the units")
     public void checkRowsWithPriceDiv(String checkboxHeader, String classPart, List<String> units) {
@@ -168,36 +104,14 @@ public class PriceSteps {
         }
     }
 
-    /**
-     * Checks that a column of the matching Price grid rows contains a text, in at least one of them
-     * ({@link com.agenticqa.pages.femodule.PricePage#cellContaining}): the text may be anywhere in the cell, case-sensitive.
-     * <pre>
-     * Then in the Price grid rows matching, "Range" contains "TESTRANGE"
-     *   | Header 1 | Value A |
-     * </pre>
-     *
-     * @param header the column to look in
-     * @param text   the text a cell of that column must contain
-     * @param match  the table: column header | value
-     */
+    /** Checks a column of at least one matching row contains the text (anywhere in the cell, case-sensitive). */
     @Then("in the Price grid rows matching, {string} contains {string}")
     public void columnContainsInMatchingRows(String header, String text, Map<String, String> match) {
         pages.price().cellContaining(match, header, text);
     }
 
     /**
-     * Checks that a column of every matching Price grid row holds the div of a selection, TEST1 or TEST2
-     * ({@link com.agenticqa.pages.femodule.PricePage#verifySelectionShown}). The Splited column shows ranges such as "10->20":
-     * "10" or "20" matches either side, "10->20" only that range.
-     * <pre>
-     * Then the "Header 4" cells of the Price grid rows matching show the "TEST1" selection
-     *   | Header 1 | Value A |
-     *   | Splited  | 10      |
-     * </pre>
-     *
-     * @param targetHeader the column whose cells must hold the div
-     * @param selection    TEST1 or TEST2
-     * @param match        the table: column header | value
+     * Checks a column of every matching row holds the TEST1 or TEST2 selection div (Splited "10" matches "10->20").
      */
     @Then("the {string} cells of the Price grid rows matching show the {string} selection")
     public void selectionShown(String targetHeader, String selection, Map<String, String> match) {
@@ -205,19 +119,8 @@ public class PriceSteps {
     }
 
     /**
-     * Checks that a column of the matching Price grid rows holds an element a selector finds, and that it is
-     * visible ({@link com.agenticqa.pages.femodule.PricePage#elementsInCell}): at least one such element, at any depth in the
-     * cell. The selector is CSS, with Playwright's text pseudo-classes:
-     * <pre>
-     * Then the Price grid rows matching have "span.something:text-is('TEST')" in column "Header 4"
-     *   | Header 1 | Value A |
-     * </pre>
-     * {@code span.something} = a span with the class something; {@code :text-is('TEST')} = text exactly TEST;
-     * {@code :has-text('TEST')} = text contains TEST, any case; {@code span[class*='some']} = class contains some.
-     *
-     * @param selector the element, for example "span.something:text-is('TEST')"
-     * @param header   the column whose cells hold it, by its header text
-     * @param match    the table: column header | value
+     * Checks a column of the matching rows holds a visible element the CSS selector finds, for example
+     * {@code span.something:text-is('TEST')} (text exactly) or {@code :has-text('TEST')} (contains).
      */
     @Then("the Price grid rows matching have {string} in column {string}")
     public void elementInColumn(String selector, String header, Map<String, String> match) {
@@ -226,14 +129,7 @@ public class PriceSteps {
                 + "' of the Price grid rows matching " + match);
     }
 
-    /**
-     * Clicks an element of a type in a given column of the first matching Price grid row:
-     * {@code When I click the "link" in column "Header 3" of the Price grid rows matching} + table.
-     *
-     * @param elementType  checkbox, radio, button, link, input, dropdown, image, or a CSS selector
-     * @param targetHeader the column that holds the element, by its header text
-     * @param match        the table: column header | value
-     */
+    /** Clicks an element of a type in a given column of the first matching Price grid row. */
     @When("I click the {string} in column {string} of the Price grid rows matching")
     public void clickElementInColumn(String elementType, String targetHeader, Map<String, String> match) {
         Locator found = grid().waitUntilLoaded().elements(match, elementType, targetHeader);

@@ -10,14 +10,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Runs a failed scenario again, immediately and on its own: passed scenarios never run twice, and the rest of
- * the feature is not repeated. How often, and which scenarios, comes from the {@code retry} section of the
- * environment file ({@code count}, {@code tags}), overridable with {@code -Dretry.count} and {@code -Dretry.tags}.
- * <p>
- * Each attempt is a new Cucumber scenario run: PicoContainer builds new step objects, so it gets a new
- * browser context, a new {@code {unique}} token and its own cleanup. TestNG marks the earlier attempts as
- * skipped, so the build passes if the last attempt passes. Attempts are counted per scenario (feature file and
- * line) in a concurrent map, because scenarios run in parallel.
+ * Runs a failed scenario again, on its own, per the retry settings (-Dretry.count, -Dretry.tags). Each attempt is
+ * a new scenario (new browser context, token, cleanup); TestNG marks earlier attempts skipped.
  */
 public class ScenarioRetry implements IRetryAnalyzer {
 

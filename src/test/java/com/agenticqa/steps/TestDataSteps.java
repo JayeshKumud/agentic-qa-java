@@ -4,23 +4,12 @@ import com.agenticqa.hooks.TestDataSetup;
 import io.cucumber.datatable.DataTable;
 import io.cucumber.java.en.Given;
 
-/**
- * Takes the test data table of a scenario:
- * <pre>
- * Given the test data is
- *   | BaseData | xyz        |
- *   | Scenario | scenaro001 |
- * </pre>
- * and stores the paths with {@link TestDataSetup#putTestDataPaths}, so later steps read them with
- * {@code context.getBaseDataPath()} and {@code context.getScenarioPath()}.
- */
+/** Takes the scenario's test data table (BaseData, Scenario) and stores the paths in the ScenarioContext. */
 public class TestDataSteps {
 
     private final TestDataSetup testData;
 
-    /**
-     * @param testData created by PicoContainer with this scenario's context
-     */
+    /** @param testData created by PicoContainer with this scenario's context */
     public TestDataSteps(TestDataSetup testData) {
         this.testData = testData;
     }

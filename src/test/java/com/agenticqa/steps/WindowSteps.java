@@ -10,44 +10,27 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Steps that move between the app's windows ({@link WindowNavigator#switchToWindow(Window)}). After a switch, the
- * steps of that window act on it, for example {@code pages.price()} for the Price window. The fixed steps ("I open
- * the Price Booking window") pass a {@link Window}; "I switch to the ... window" takes the window's text from the
- * feature and looks it up with {@link Window#of}.
+ * Steps that move between the app's windows ({@link WindowNavigator}); after a switch, that window's steps act on
+ * it. "I switch to the ... window" looks the window up with {@link Window#of}.
  */
 public class WindowSteps {
 
     private final WindowNavigator windows;
     private final Pages pages;
 
-    /**
-     * Receives the scenario's window navigator and page objects from PicoContainer.
-     *
-     * @param windows moves between the windows
-     * @param pages   the scenario's page objects
-     */
+    /** Pico injects the window navigator and page objects. */
     public WindowSteps(WindowNavigator windows, Pages pages) {
         this.windows = windows;
         this.pages = pages;
     }
 
-    /**
-     * Switches to a window, opening it from the current window's dropdown if it is not open yet:
-     * {@code When I switch to the "Price Booking" window}, {@code When I switch to the "Home" window}.
-     *
-     * @param window the option's text, exactly as shown, which is also the window's title; or "Home"
-     */
+    /** Switches to a window by its option text (or "Home"), opening it from the dropdown if needed. */
     @When("I switch to the {string} window")
     public void switchToWindow(String window) {
         windows.switchToWindow(Window.of(window));
     }
 
-    /**
-     * Same as "I switch to the ... window", worded for going back to a window that is already open:
-     * {@code When I go back to the "Price Booking" window}.
-     *
-     * @param window the option text the window was opened with, or "Home"
-     */
+    /** Same as "I switch to the ... window", worded for going back to an open window. */
     @When("I go back to the {string} window")
     public void backToWindow(String window) {
         windows.switchToWindow(Window.of(window));
@@ -59,38 +42,19 @@ public class WindowSteps {
         windows.switchToWindow(Window.PRICE_BOOKING);
     }
 
-    /**
-     * Opens the Customer window from the current window's dropdown: {@code When I open the Customer window}. The
-     * Customer Window option is in the Price Booking window's dropdown, so open that first.
-     */
+    /** Opens the Customer window (its option is in the Price Booking dropdown, so open that first). */
     @When("I open the Customer window")
     public void openCustomer() {
         windows.switchToWindow(Window.CUSTOMER_WINDOW);
     }
 
-    /**
-     * Opens the Unique window from the current window's dropdown: {@code When I open the Unique window}. The Unique
-     * Window option is in the Price Booking window's dropdown, so open that first; the app then shows Unique in that
-     * same window.
-     */
+    /** Opens the Unique window (from the Price Booking dropdown; it replaces Price Booking in that window). */
     @When("I open the Unique window")
     public void openUnique() {
         windows.switchToWindow(Window.UNIQUE_WINDOW);
     }
 
-    /**
-     * Selects bookings and days on the Price window ({@link com.agenticqa.pages.femodule.PricePage#applySearchs}), from a table
-     * with one row per field and its values across:
-     * <pre>
-     * When I apply the search on the Price window
-     *   | bookings | Value A | Value C |
-     *   | days     | Monday  | Friday  |
-     * </pre>
-     * Cucumber turns the first column into the key and the rest of the row into a list. Empty cells (rows of
-     * different length) are skipped, and a missing row means nothing is selected for it.
-     *
-     * @param table the values per field, "bookings" and "days"
-     */
+    /** Selects bookings and days on the Price window from a table: one row per field, its values across. */
     @When("I apply the search on the Price window")
     public void applySearch(Map<String, List<String>> table) {
         pages.price().applySearchs(values(table, "bookings"), values(table, "days"));
@@ -103,11 +67,7 @@ public class WindowSteps {
                 .toList();
     }
 
-    /**
-     * Checks that the Price window is shown and ready: its title and Search Data button
-     * ({@link com.agenticqa.pages.femodule.PricePage#verifyDisplayed()}): {@code Then the Price window is displayed}. Opening the
-     * window already checks this; use it after going back to a Price window that may have changed in between.
-     */
+    /** Checks the Price window is shown and ready, for example after going back to it. */
     @Then("the Price window is displayed")
     public void priceWindowDisplayed() {
         pages.price().verifyDisplayed();

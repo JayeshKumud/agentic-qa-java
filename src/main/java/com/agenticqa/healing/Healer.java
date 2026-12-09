@@ -25,17 +25,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Resolves the elements of one scenario: page objects' locators ({@link HealingPage}) and locator file entries
- * ({@link SmartLocator}).
- * <ol>
- *   <li>If the page object's selector matches one element, its fingerprint is saved as the new baseline and the
- *       normal locator is returned.</li>
- *   <li>If it matches nothing within the probe timeout, every element on the page is scored against the baseline.
- *       The best one is used only if it reaches minScore and clearly beats the runner-up; the heal is logged,
- *       kept for the scenario report and appended to the report file.</li>
- *   <li>Otherwise the original locator is returned, so the test fails with Playwright's normal error.</li>
- * </ol>
- * A healed selector is reused for the rest of the scenario, so the probe delay is paid once per element.
+ * Resolves a scenario's elements: a selector that matches saves its fingerprint; one that matches nothing is
+ * healed with the best-scoring element if it is clearly best, else Playwright fails as usual. Heals are reused.
  */
 public class Healer {
 
@@ -81,54 +72,28 @@ public class Healer {
         this(FingerprintStore.at(Config.getFingerprintsFile()));
     }
 
-    /**
-     * Creates a healer with its own baseline, for unit tests.
-     *
-     * @param store the fingerprints to heal from and to update
-     */
+    /** A healer with its own baseline, for unit tests. */
     public Healer(FingerprintStore store) {
         this.store = store;
     }
 
-    /**
-     * Heals that happened in this scenario so far.
-     *
-     * @return an unmodifiable list, empty if nothing was healed
-     */
+    /** Heals of this scenario so far; empty if none. */
     public synchronized List<HealEvent> events() {
         return Collections.unmodifiableList(new ArrayList<>(events));
     }
 
-    /**
-     * The last element lookups of this scenario, oldest first. Logged to the report when a step fails.
-     *
-     * @return an unmodifiable list, at most {@value #MAX_LOOKUPS} entries
-     */
+    /** The last element lookups (at most {@value #MAX_LOOKUPS}), oldest first; logged when a step fails. */
     public synchronized List<ElementLookup> lookups() {
         return Collections.unmodifiableList(new ArrayList<>(lookups));
     }
 
-    /**
-     * Records a lookup, also of elements that are not healed, so a failed step can show what it looked for.
-     *
-     * @param page        the page searched
-     * @param key         the element key
-     * @param description the readable name
-     * @param selector    the selector used
-     * @param outcome     what the lookup found
-     */
+    /** Records a lookup, also of elements not healed, so a failed step shows what it looked for. */
     public synchronized void record(Page page, String key, String description, String selector, String outcome) {
         if (lookups.size() == MAX_LOOKUPS) lookups.remove(0);
         lookups.add(new ElementLookup(key, description, selector, outcome, page));
     }
 
-    /**
-     * Finds the element of a smart locator (a locator file entry), healing it when needed.
-     *
-     * @param page    the page to search
-     * @param element the element definition
-     * @return a locator for the element (the original one if healing is off or not possible)
-     */
+    /** Finds a locator file entry's element, healing it when needed. */
     public Locator resolve(Page page, SmartLocator element) {
         String file = "locators/" + element.key().split("\\.")[0] + ".json";
         return resolve(page, new ElementDefinition(element.key(), element.description(), element.selector(), file,
@@ -136,13 +101,8 @@ public class Healer {
     }
 
     /**
-     * Finds an element, healing it when needed and allowed.
-     *
-     * @param page    the page to search (plain)
-     * @param element the element: a locator file entry, or a page object's locator
-     * @param mayHeal false for calls that may rightly find nothing (count, isVisible, waitFor hidden): those use
-     *                the locator as it is, or the selector it was healed to earlier in the scenario
-     * @return a locator for the element (the original one if healing is off or not possible)
+     * Finds an element, healing it when needed; {@code mayHeal} is false for calls that may rightly find nothing
+     * (count, isVisible, waitFor hidden).
      */
     public synchronized Locator resolve(Page page, ElementDefinition element, boolean mayHeal) {
         Locator original = element.locator() != null ? element.locator() : page.locator(element.selector());
@@ -185,12 +145,7 @@ public class Healer {
         return original;
     }
 
-    /**
-     * Waits up to the probe timeout for the selector to match something.
-     *
-     * @param locator the original locator
-     * @return true if at least one element is attached
-     */
+    /** Waits up to the probe timeout for the selector to match something. */
     private boolean appears(Locator locator) {
         try {
             locator.first().waitFor(new Locator.WaitForOptions()
@@ -201,12 +156,7 @@ public class Healer {
         }
     }
 
-    /**
-     * Saves the fingerprint of an element whose selector works.
-     *
-     * @param key     the element key
-     * @param locator a locator that matches exactly one element
-     */
+    /** Saves the fingerprint of an element whose selector works. */
     private void capture(String key, Locator locator) {
         try {
             Object raw = locator.evaluate(Fingerprint.CAPTURE_JS);
@@ -216,14 +166,7 @@ public class Healer {
         }
     }
 
-    /**
-     * Looks for the element that best matches the stored fingerprint.
-     *
-     * @param page     the page
-     * @param element  the element definition
-     * @param original the locator that found nothing
-     * @return a locator for the replacement, or the original one if no safe replacement exists
-     */
+    /** The element that best matches the stored fingerprint, or the original locator if no safe match. */
     private Locator heal(Page page, ElementDefinition element, Locator original) {
         Fingerprint expected = store.get(element.key());
         if (expected == null) {
@@ -279,13 +222,7 @@ public class Healer {
     }
 
     /**
-     * Playwright code for a healed element: the first locator hint (getByTestId, getByRole, getByLabel,
-     * getByPlaceholder, getByAltText, getByTitle, getByText) that finds exactly this element, else
-     * {@code page.locator("selector")}.
-     *
-     * @param page     the window
-     * @param selector the element's unique selector
-     * @return Java code, for example {@code page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Add").setExact(true))}
+     * Playwright code for a healed element: the first getBy* hint that finds only it, else page.locator(selector).
      */
     @SuppressWarnings("unchecked")
     static String suggest(Page page, String selector) {
@@ -368,13 +305,7 @@ public class Healer {
 
     private record Hint(Locator locator, String code) {}
 
-    /**
-     * Scores every element of the page.
-     *
-     * @param page     the page
-     * @param expected the stored fingerprint
-     * @return candidates, best first
-     */
+    /** Scores every element of the page against the fingerprint, best first. */
     @SuppressWarnings("unchecked")
     private List<Candidate> candidates(Page page, Fingerprint expected) {
         List<Map<String, Object>> raw = (List<Map<String, Object>>) page.evaluate(CANDIDATES_JS);
@@ -387,11 +318,7 @@ public class Healer {
         return result;
     }
 
-    /**
-     * Appends one JSON line to the report file. Synchronized on the class, because all scenarios share the file.
-     *
-     * @param event the heal
-     */
+    /** Appends one JSON line to the report file (synchronized: all scenarios share it). */
     private void appendToReport(HealEvent event) {
         Path file = Paths.get(Config.getHealingReportFile());
         synchronized (Healer.class) {
@@ -407,12 +334,7 @@ public class Healer {
         }
     }
 
-    /**
-     * Waits until the page that replaced the scanned one has loaded.
-     *
-     * @param page the page
-     * @return false if the page is closed or did not finish loading within the navigation timeout
-     */
+    /** Waits until a page that replaced the scanned one has loaded; false if closed or too slow. */
     private static boolean waitForNewPage(Page page) {
         try {
             page.waitForLoadState();
@@ -434,11 +356,6 @@ public class Healer {
         System.out.println("[HEAL] " + String.format(format, args));
     }
 
-    /**
-     * A page element and its similarity to the baseline.
-     *
-     * @param selector a selector that finds exactly this element
-     * @param score    similarity, 0..1
-     */
+    /** A page element and its similarity to the baseline (0..1). */
     private record Candidate(String selector, double score) {}
 }

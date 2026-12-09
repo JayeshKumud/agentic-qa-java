@@ -10,9 +10,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 
 /**
- * Copies everything the run prints (SLF4J log lines, the [BROWSER], [CLEANUP], [RETRY] lines, Cucumber's pretty output, errors)
- * into one log file, {@code cleanup.logFile} in common.properties, while it still appears on the console. The
- * file is emptied by {@link RunCleaner} before each run, so it always holds exactly the last run.
+ * Copies everything the run prints into cleanup.logFile (emptied before each run), while it still reaches the console.
  */
 public final class RunLog {
 
@@ -23,11 +21,7 @@ public final class RunLog {
     /** Utility class, not instantiable. */
     private RunLog() {}
 
-    /**
-     * Starts copying System.out and System.err into the file. Calling it again while running does nothing.
-     *
-     * @param logFile the file, for example target/logs/run.log; null or blank does nothing
-     */
+    /** Starts copying System.out and System.err into the file; null or blank does nothing, a second call too. */
     public static synchronized void start(String logFile) {
         if (file != null || logFile == null || logFile.isBlank()) return;
         Path path = Paths.get(logFile);

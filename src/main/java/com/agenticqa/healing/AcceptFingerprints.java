@@ -14,15 +14,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * Accepts a run's new fingerprints: copies target/healing/fingerprints.&lt;env&gt;.updated.json (written when the run
- * did not update the baseline, as in a pipeline) to healing/fingerprints.&lt;env&gt;.json. Review the git diff of
- * healing/, then commit it.
- * <pre>
- * mvn -q compile exec:java -Dexec.mainClass=com.agenticqa.healing.AcceptFingerprints
- *     every updated copy in target/healing
- * mvn -q compile exec:java -Dexec.mainClass=com.agenticqa.healing.AcceptFingerprints -Dexec.args="path/fingerprints.ci.updated.json"
- *     one file, like a pipeline's artifact
- * </pre>
+ * Copies target/healing/fingerprints.&lt;env&gt;.updated.json over healing/fingerprints.&lt;env&gt;.json; review the
+ * diff, then commit. {@code mvn -q compile exec:java -Dexec.mainClass=com.agenticqa.healing.AcceptFingerprints}
  */
 public final class AcceptFingerprints {
 
@@ -30,26 +23,13 @@ public final class AcceptFingerprints {
 
     private AcceptFingerprints() {}
 
-    /**
-     * Copies the updated baselines over the baselines.
-     *
-     * @param args the updated copies; none for every one in target/healing
-     * @throws IOException if a file cannot be read or written
-     */
+    /** Copies the given updated baselines (none: every one in target/healing) over the baselines. */
     public static void main(String[] args) throws IOException {
         int code = accept(args, Paths.get("target/healing"), Paths.get("healing"));
         if (code != 0) System.exit(code);
     }
 
-    /**
-     * Copies each updated baseline to its baseline in {@code healingDir}.
-     *
-     * @param args       the updated copies; none for every one in {@code reportDir}
-     * @param reportDir  where a run writes the updated copies
-     * @param healingDir the baselines' folder
-     * @return 0 when done or nothing to do, 1 for a file that is not an updated baseline
-     * @throws IOException if a file cannot be read or written
-     */
+    /** Copies each updated baseline into {@code healingDir}; returns 1 for a file that is not an updated baseline. */
     static int accept(String[] args, Path reportDir, Path healingDir) throws IOException {
         List<Path> files = new ArrayList<>();
         for (String arg : args) files.add(Paths.get(arg).toAbsolutePath());

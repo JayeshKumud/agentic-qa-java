@@ -7,11 +7,8 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Scores how similar a page element is to a stored fingerprint. Pure logic, no browser, so it is unit tested.
- * <p>
- * Only properties the stored fingerprint actually has count. Each one has a weight (id and name matter most);
- * text-like values are compared word by word, so "search-input" and "customer-search" still share "search".
- * The result is the weighted share of matching properties, from 0 (nothing alike) to 1 (identical).
+ * How similar a page element is to a fingerprint, 0..1: the weighted share of matching properties, text compared
+ * word by word. Pure logic, unit tested.
  */
 public final class HealingScorer {
 
@@ -24,13 +21,7 @@ public final class HealingScorer {
     /** Utility class, not instantiable. */
     private HealingScorer() {}
 
-    /**
-     * Similarity of a candidate to the expected fingerprint.
-     *
-     * @param expected  the stored fingerprint
-     * @param candidate an element on the current page
-     * @return a score from 0 to 1
-     */
+    /** Similarity of a candidate to the expected fingerprint, 0..1. */
     public static double score(Fingerprint expected, Fingerprint candidate) {
         double total = 0, matched = 0;
         double[] part;
@@ -55,32 +46,20 @@ public final class HealingScorer {
         return total == 0 ? 0 : matched / total;
     }
 
-    /**
-     * Exact, case-insensitive comparison.
-     *
-     * @return {weight counted, weight matched}; {0, 0} if the expected value is empty
-     */
+    /** Exact, case-insensitive: {weight counted, weight matched}; {0, 0} if the expected value is empty. */
     private static double[] exact(double weight, String expected, String actual) {
         if (isEmpty(expected)) return new double[]{0, 0};
         return new double[]{weight, expected.equalsIgnoreCase(nullToEmpty(actual)) ? weight : 0};
     }
 
-    /**
-     * Word-overlap comparison (1 for equal values, otherwise the Jaccard index of their words).
-     *
-     * @return {weight counted, weight matched}; {0, 0} if the expected value is empty
-     */
+    /** By words (Jaccard): {weight counted, weight matched}; {0, 0} if the expected value is empty. */
     private static double[] words(double weight, String expected, String actual) {
         if (isEmpty(expected)) return new double[]{0, 0};
         if (expected.equalsIgnoreCase(nullToEmpty(actual))) return new double[]{weight, weight};
         return new double[]{weight, weight * jaccard(tokens(expected), tokens(actual))};
     }
 
-    /**
-     * Set-overlap comparison for class lists.
-     *
-     * @return {weight counted, weight matched}; {0, 0} if the expected list is empty
-     */
+    /** Set overlap of class lists: {weight counted, weight matched}; {0, 0} if none expected. */
     private static double[] sets(double weight, List<String> expected, List<String> actual) {
         if (expected == null || expected.isEmpty()) return new double[]{0, 0};
         Set<String> a = new HashSet<>(expected);
@@ -88,12 +67,7 @@ public final class HealingScorer {
         return new double[]{weight, weight * jaccard(a, b)};
     }
 
-    /**
-     * Splits a value into lowercase words at any non-alphanumeric character.
-     *
-     * @param value the value, may be null
-     * @return its words
-     */
+    /** The lowercase words of a value, split at non-alphanumerics. */
     static Set<String> tokens(String value) {
         Set<String> result = new HashSet<>();
         if (value == null) return result;
@@ -102,11 +76,7 @@ public final class HealingScorer {
         return result;
     }
 
-    /**
-     * Jaccard index: size of the intersection divided by size of the union.
-     *
-     * @return 0..1, and 0 when both sets are empty
-     */
+    /** Jaccard index: intersection size / union size; 0 when both are empty. */
     private static double jaccard(Set<String> a, Set<String> b) {
         if (a.isEmpty() && b.isEmpty()) return 0;
         Set<String> union = new HashSet<>(a);
