@@ -1,8 +1,8 @@
 package com.agenticqa.steps;
 
-import com.agenticqa.ui.CommonActions;
+import com.agenticqa.pages.shared.CommonActions;
 import com.agenticqa.ui.GridLibrary;
-import com.agenticqa.ui.Pages;
+import com.agenticqa.pages.Pages;
 import com.microsoft.playwright.Locator;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -147,7 +147,7 @@ public class PriceSteps {
 
     /**
      * Ticks the checkbox in a column of the Price grid rows of the table's units whose Header 4 cell holds a div whose
-     * class contains a text ({@link com.agenticqa.ui.PricePage#checkboxesWithPriceDiv}); a unit without such a row is
+     * class contains a text ({@link com.agenticqa.pages.femodule.PricePage#checkboxesWithPriceDiv}); a unit without such a row is
      * skipped:
      * <pre>
      * When I check "Select" in the Price grid rows with a "PRICE1" Price div for the units
@@ -170,7 +170,7 @@ public class PriceSteps {
 
     /**
      * Checks that a column of the matching Price grid rows contains a text, in at least one of them
-     * ({@link com.agenticqa.ui.PricePage#cellContaining}): the text may be anywhere in the cell, case-sensitive.
+     * ({@link com.agenticqa.pages.femodule.PricePage#cellContaining}): the text may be anywhere in the cell, case-sensitive.
      * <pre>
      * Then in the Price grid rows matching, "Range" contains "TESTRANGE"
      *   | Header 1 | Value A |
@@ -187,7 +187,7 @@ public class PriceSteps {
 
     /**
      * Checks that a column of every matching Price grid row holds the div of a selection, TEST1 or TEST2
-     * ({@link com.agenticqa.ui.PricePage#verifySelectionShown}). The Splited column shows ranges such as "10->20":
+     * ({@link com.agenticqa.pages.femodule.PricePage#verifySelectionShown}). The Splited column shows ranges such as "10->20":
      * "10" or "20" matches either side, "10->20" only that range.
      * <pre>
      * Then the "Header 4" cells of the Price grid rows matching show the "TEST1" selection
@@ -206,7 +206,7 @@ public class PriceSteps {
 
     /**
      * Checks that a column of the matching Price grid rows holds an element a selector finds, and that it is
-     * visible ({@link com.agenticqa.ui.PricePage#elementsInCell}): at least one such element, at any depth in the
+     * visible ({@link com.agenticqa.pages.femodule.PricePage#elementsInCell}): at least one such element, at any depth in the
      * cell. The selector is CSS, with Playwright's text pseudo-classes:
      * <pre>
      * Then the Price grid rows matching have "span.something:text-is('TEST')" in column "Header 4"

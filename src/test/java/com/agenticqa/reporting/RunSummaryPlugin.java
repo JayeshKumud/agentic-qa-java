@@ -1,6 +1,6 @@
 package com.agenticqa.reporting;
 
-import com.agenticqa.config.EnvConfig;
+import com.agenticqa.Config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import io.cucumber.plugin.ConcurrentEventListener;
@@ -193,7 +193,7 @@ public class RunSummaryPlugin implements ConcurrentEventListener {
 
     private String json(List<ScenarioResult> all, Totals totals, Duration wallClock) throws IOException {
         Map<String, Object> root = new LinkedHashMap<>();
-        root.put("environment", EnvConfig.envName());
+        root.put("environment", Config.getEnvironment());
         root.put("started", runStarted.toString());
         root.put("durationMs", wallClock.toMillis());
         root.put("total", totals.total);
@@ -234,7 +234,7 @@ public class RunSummaryPlugin implements ConcurrentEventListener {
         out.append("<header><h1>Test run <span class=\"chip ").append(verdict).append("\">")
                 .append(verdict).append("</span></h1><p class=\"meta\">")
                 .append(esc(STAMP.format(runStarted))).append(" &middot; environment <b>")
-                .append(esc(EnvConfig.envName())).append("</b> &middot; ").append(format(wallClock))
+                .append(esc(Config.getEnvironment())).append("</b> &middot; ").append(format(wallClock))
                 .append(" wall clock</p></header>");
 
         out.append("<section class=\"tiles\">")

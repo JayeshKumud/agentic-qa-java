@@ -1,8 +1,7 @@
 package com.agenticqa.api;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
+import lombok.extern.slf4j.Slf4j;
 import java.lang.reflect.InvocationTargetException;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -16,9 +15,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * by every scenario and thread. That is safe because an {@link Api} holds only final settings (base URL, paths)
  * and no per-scenario state.
  */
+@Slf4j
 public class ApiFactory {
-    private static final Logger logger = LoggerFactory.getLogger(ApiFactory.class);
-
     private ApiFactory() {}
 
     static private final List<Api> createdApis = new CopyOnWriteArrayList<>();
@@ -44,7 +42,7 @@ public class ApiFactory {
 
             apiInstance = apiToCreate.getDeclaredConstructor().newInstance();
             createdApis.add(apiInstance);
-            logger.info("Created api instance: {}", apiToCreate.getSimpleName());
+            log.info("Created api instance: {}", apiToCreate.getSimpleName());
 
         } catch (InstantiationException | IllegalAccessException | IllegalArgumentException | InvocationTargetException
                  | NoSuchMethodException | SecurityException e) {

@@ -1,7 +1,5 @@
 package com.agenticqa.healing;
 
-import com.agenticqa.ui.healing.Fingerprint;
-import com.agenticqa.ui.healing.HealingScorer;
 import org.testng.annotations.Test;
 
 import java.util.List;

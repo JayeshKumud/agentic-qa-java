@@ -1,8 +1,9 @@
 package com.agenticqa.ui;
 
+import com.agenticqa.pages.PageComponent;
 import com.agenticqa.core.TestSession;
-import com.agenticqa.ui.healing.Healer;
-import com.agenticqa.ui.healing.HealingPage;
+import com.agenticqa.healing.Healer;
+import com.agenticqa.healing.HealingPage;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.Locator;
@@ -43,7 +44,7 @@ public class GridLibraryContainerTest {
     private TwoGridsPage twoGrids;
 
     /** A page object over the test page, with the grids' containers as locator methods. */
-    public static final class TwoGridsPage implements PageComponents {
+    public static final class TwoGridsPage implements PageComponent {
         private final Page page;
         private final Page plainPage;
         private final Healer healer;

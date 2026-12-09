@@ -6,9 +6,9 @@ import com.agenticqa.apis.model.Customer;
 import com.agenticqa.core.UniqueData;
 import com.agenticqa.context.ScenarioContext;
 import com.agenticqa.core.TestSession;
-import com.agenticqa.ui.CustomersPage.CustomerRow;
-import com.agenticqa.ui.Pages;
-import com.agenticqa.ui.healing.HealEvent;
+import com.agenticqa.pages.sample.CustomersPage.CustomerRow;
+import com.agenticqa.pages.Pages;
+import com.agenticqa.healing.HealEvent;
 import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.Route;
 import io.cucumber.java.en.Given;
@@ -17,7 +17,7 @@ import io.cucumber.java.en.When;
 
 import java.util.List;
 
-import static com.agenticqa.ui.healing.HealingAssertions.assertThat;
+import static com.agenticqa.healing.HealingAssertions.assertThat;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
 

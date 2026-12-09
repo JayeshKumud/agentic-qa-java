@@ -1,10 +1,9 @@
 package com.agenticqa.helpers;
 
+import lombok.extern.slf4j.Slf4j;
 import com.agenticqa.apis.model.Unique;
 import com.agenticqa.context.ScenarioContext;
 import lombok.Getter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,9 +20,8 @@ import java.util.Map;
  * It finds the running scenario's data with {@link ScenarioContext#current()}, so it can be created anywhere on
  * the scenario's thread, from a step or a helper, without the context being passed in.
  */
+@Slf4j
 public class BackUniqueTransit {
-
-    private static final Logger logger = LoggerFactory.getLogger(BackUniqueTransit.class);
 
     /**
      * @return the transit time, as given
@@ -44,7 +42,7 @@ public class BackUniqueTransit {
         if (uniqueIds != null && !uniqueIds.isBlank()) {
             Map<String, Unique> baseUniques = ScenarioContext.current().getBaseUnique();
             if (baseUniques.isEmpty()) {
-                logger.info("No dynamic unique found");
+                log.info("No dynamic unique found");
             }
             for (String unique : uniqueIds.split(",")) {
                 String name = unique.trim();                     // trimmed before the lookup, so "U1, U2" finds U2
@@ -52,10 +50,10 @@ public class BackUniqueTransit {
                 Unique stored = baseUniques.get(name);
                 uniqueRegIds.add(stored != null ? stored.getUniqRegId() : name);
             }
-            logger.info("Back unique transit at {}: {} -> {}", time, uniqueIds, uniqueRegIds);
+            log.info("Back unique transit at {}: {} -> {}", time, uniqueIds, uniqueRegIds);
         } else {
             // no uniques given: add the else branch of the original class here
-            logger.info("Back unique transit at {}: no uniques given", time);
+            log.info("Back unique transit at {}: no uniques given", time);
         }
     }
 

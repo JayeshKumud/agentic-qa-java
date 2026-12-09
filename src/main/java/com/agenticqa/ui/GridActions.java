@@ -1,5 +1,7 @@
 package com.agenticqa.ui;
 
+import lombok.extern.slf4j.Slf4j;
+import com.agenticqa.pages.shared.CommonActions;
 import com.agenticqa.ui.SortOrder.DateOrder;
 import com.agenticqa.ui.SortOrder.Direction;
 import com.agenticqa.ui.SortOrder.Kind;
@@ -11,8 +13,6 @@ import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.BoundingBox;
 import com.microsoft.playwright.options.ViewportSize;
 import com.microsoft.playwright.options.WaitForSelectorState;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -36,9 +36,8 @@ import java.util.stream.Collectors;
  * </pre>
  * Every failure is an AssertionError that names the column and what the grid shows.
  */
+@Slf4j
 public final class GridActions {
-
-    private static final Logger LOG = LoggerFactory.getLogger(GridActions.class);
 
     /** Allowed width difference after a resize, in px. */
     public static final double WIDTH_TOLERANCE = 1;
@@ -260,7 +259,7 @@ public final class GridActions {
                 undoFilter(header, item, selectAll, search);
             } catch (RuntimeException | AssertionError e) {
                 // a failure here must not hide the check's own
-                LOG.warn("Could not clear the filter of {}: {}", what, firstLine(e));
+                log.warn("Could not clear the filter of {}: {}", what, firstLine(e));
             }
         }
         return this;
@@ -348,7 +347,7 @@ public final class GridActions {
         // closed, so the next column's filter is the only one open
         String selector = GridLibrary.partSelector("filterPopup");
         if (selector != null && !poll(() -> page.locator(selector).locator("visible=true").count() == 0, 2_000)) {
-            LOG.warn("The filter of the column '{}' is still open after Escape", header);
+            log.warn("The filter of the column '{}' is still open after Escape", header);
         }
     }
 
@@ -366,7 +365,7 @@ public final class GridActions {
         Locator window = page.locator(":root");
         // the values may sit outside the filterPopup element: look on the whole window
         if (selector != null && visibleWithin(filterItems(window, null).first(), 2_000)) {
-            LOG.warn("The filter of {} shows no checkbox inside '{}' ({} on screen): looking on the whole window",
+            log.warn("The filter of {} shows no checkbox inside '{}' ({} on screen): looking on the whole window",
                     what, selector, onScreen);
             return window;
         }
@@ -506,7 +505,7 @@ public final class GridActions {
         if (lastState[1] == null) throw new AssertionError(last[0]);
         @SuppressWarnings("unchecked")
         String list = shownList((List<String>) lastState[0], (Kind) lastState[1], order, (OutOfOrder) lastState[2]);
-        LOG.error("{} {}, compared as {}s. {}", what, direction.fullName(), lastState[1], list);
+        log.error("{} {}, compared as {}s. {}", what, direction.fullName(), lastState[1], list);
         throw new AssertionError(last[0] + "\n" + list);
     }
 

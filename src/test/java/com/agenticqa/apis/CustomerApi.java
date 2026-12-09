@@ -1,22 +1,20 @@
 package com.agenticqa.apis;
 
+import lombok.extern.slf4j.Slf4j;
 import com.agenticqa.api.Api;
-import com.agenticqa.config.Settings;
+import com.agenticqa.Config;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.testng.Assert;
 
+@Slf4j
 public class CustomerApi implements Api {
-    private static final Logger logger = LoggerFactory.getLogger(CustomerApi.class);
-
     private final String baseUrl;
     private final String customersPath;
 
     public CustomerApi() {
-        this.baseUrl = Settings.getBaseUrl();
+        this.baseUrl = Config.getBaseUrl();
         this.customersPath = "/customers";
     }
 
@@ -26,7 +24,7 @@ public class CustomerApi implements Api {
                 .contentType(ContentType.JSON)
                 .body(customerToPost)
                 .post(baseUrl + customersPath);
-        logger.info("POST {} -> {}", baseUrl + customersPath, response.getStatusCode());
+        log.info("POST {} -> {}", baseUrl + customersPath, response.getStatusCode());
         if (response.getStatusCode() != 201) {
             Assert.fail("Error posting Customer. Status code: " + response.getStatusCode()
                     + " : " + response.getBody().asString());
@@ -38,7 +36,7 @@ public class CustomerApi implements Api {
         Response response = RestAssured.given()
                 .header("Accept", "*/*")
                 .get(baseUrl + customersPath + "/" + id);
-        logger.info("GET {} -> {}", baseUrl + customersPath + "/" + id, response.getStatusCode());
+        log.info("GET {} -> {}", baseUrl + customersPath + "/" + id, response.getStatusCode());
         if (response.getStatusCode() != 200) {
             Assert.fail("Error getting Customer " + id + ". Status code: " + response.getStatusCode()
                     + " : " + response.getBody().asString());
@@ -50,7 +48,7 @@ public class CustomerApi implements Api {
         Response response = RestAssured.given()
                 .header("Accept", "*/*")
                 .get(baseUrl + customersPath);
-        logger.info("GET {} -> {}", baseUrl + customersPath, response.getStatusCode());
+        log.info("GET {} -> {}", baseUrl + customersPath, response.getStatusCode());
         if (response.getStatusCode() != 200) {
             Assert.fail("Error getting Customers. Status code: " + response.getStatusCode()
                     + " : " + response.getBody().asString());
@@ -64,7 +62,7 @@ public class CustomerApi implements Api {
                 .contentType(ContentType.JSON)
                 .body(customerToPut)
                 .put(baseUrl + customersPath + "/" + id);
-        logger.info("PUT {} -> {}", baseUrl + customersPath + "/" + id, response.getStatusCode());
+        log.info("PUT {} -> {}", baseUrl + customersPath + "/" + id, response.getStatusCode());
         if (response.getStatusCode() != 200) {
             Assert.fail("Error updating Customer " + id + ". Status code: " + response.getStatusCode()
                     + " : " + response.getBody().asString());
@@ -76,7 +74,7 @@ public class CustomerApi implements Api {
         Response response = RestAssured.given()
                 .header("Accept", "*/*")
                 .delete(baseUrl + customersPath + "/" + id);
-        logger.info("DELETE {} -> {}", baseUrl + customersPath + "/" + id, response.getStatusCode());
+        log.info("DELETE {} -> {}", baseUrl + customersPath + "/" + id, response.getStatusCode());
         if (response.getStatusCode() != 204) {
             Assert.fail("Error deleting Customer " + id + ". Status code: " + response.getStatusCode()
                     + " : " + response.getBody().asString());

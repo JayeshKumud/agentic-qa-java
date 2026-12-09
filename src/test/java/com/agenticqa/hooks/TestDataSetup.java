@@ -1,6 +1,6 @@
 package com.agenticqa.hooks;
 
-import com.agenticqa.config.Settings;
+import com.agenticqa.Config;
 import com.agenticqa.context.ScenarioContext;
 import io.cucumber.datatable.DataTable;
 
@@ -43,7 +43,7 @@ public class TestDataSetup {
      */
     public void putTestDataPaths(DataTable table) {
         Map<String, String> data = table.asMap(String.class, String.class);
-        String testDataDir = Settings.getTestDataDir();
+        String testDataDir = Config.getTestDataDir();
 
         if (data.containsKey("BaseData")) {
             context.setBaseDataPath(testDataDir + data.get("BaseData"));

@@ -1,7 +1,7 @@
 # Windows: which function to use
 
 A scenario often has several browser windows (tabs) open: Home, Price Booking, Customer Window, a report popup.
-[`WindowNavigator`](../src/main/java/com/agenticqa/ui/WindowNavigator.java), injected into step classes by
+[`WindowNavigator`](../src/main/java/com/agenticqa/pages/shared/WindowNavigator.java), injected into step classes by
 PicoContainer, knows which one the scenario is **on**: the **current window**. Every grid step, the screenshots and
 `windows.current()` use that window.
 
@@ -42,13 +42,13 @@ takes a third argument that checks the current window first: `open(action, "Repo
 
 ## Which page object a window gets
 
-- a window of [`Window.java`](../src/main/java/com/agenticqa/ui/Window.java) (by title): its own page object, kept
+- a window of [`Window.java`](../src/main/java/com/agenticqa/pages/Window.java) (by title): its own page object, kept
   in the session, so `pages.price()` and `switchToWindow(Window.PRICE_BOOKING)` find it later;
 - the scenario's first window: the home page;
-- any other: a [`GenericPage`](../src/main/java/com/agenticqa/ui/GenericPage.java), which has what every page has
+- any other: a [`GenericPage`](../src/main/java/com/agenticqa/pages/shared/GenericPage.java), which has what every page has
   (`grid()`, `shared()`, the dropdown, `verifyDisplayed()`).
 
 ## Tests
 
-[`WindowNavigatorTest`](../src/test/java/com/agenticqa/ui/WindowNavigatorTest.java): popups, a reused window, a
+[`WindowNavigatorTest`](../src/test/java/com/agenticqa/pages/shared/WindowNavigatorTest.java): popups, a reused window, a
 page replaced in the same tab, and the failure messages, on pages made with `setContent`.

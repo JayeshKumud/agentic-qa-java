@@ -1,13 +1,12 @@
 package com.agenticqa.steps;
 
+import lombok.extern.slf4j.Slf4j;
 import com.agenticqa.apis.model.Unique;
 import com.agenticqa.context.ScenarioContext;
 import com.agenticqa.helpers.BackUniqueTransit;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.Arrays;
 
@@ -17,9 +16,8 @@ import static org.testng.Assert.assertEquals;
  * Steps for uniques: one step stores a unique by its base name in the scenario's context, and a later step
  * builds a {@link BackUniqueTransit}, which swaps the base names for their registration ids.
  */
+@Slf4j
 public class UniqueSteps {
-    private static final Logger logger = LoggerFactory.getLogger(UniqueSteps.class);
-
     private final ScenarioContext context;
     private BackUniqueTransit transit;
 
@@ -41,7 +39,7 @@ public class UniqueSteps {
     @Given("the unique {string} has registration id {string}")
     public void storeUnique(String baseUnique, String uniqRegId) {
         context.putBaseUnique(baseUnique, new Unique(uniqRegId));
-        logger.info("Stored unique {} with registration id {}", baseUnique, uniqRegId);
+        log.info("Stored unique {} with registration id {}", baseUnique, uniqRegId);
     }
 
     /**

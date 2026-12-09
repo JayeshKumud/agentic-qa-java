@@ -1,5 +1,6 @@
 package com.agenticqa.ui;
 
+import com.agenticqa.pages.shared.SharedElements;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -14,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Locators read from JSON files, {@code src/main/resources/locators/NAME.json}, for example
- * {@code locators/grid.json}. Page objects write their locators in Java ({@link com.agenticqa.ui.healing.HealingPage});
+ * {@code locators/grid.json}. Page objects write their locators in Java ({@link com.agenticqa.healing.HealingPage});
  * locator files are for the grid ({@link GridLibrary}) and for any page object that prefers one
  * ({@link PageElements}).
  * <p>

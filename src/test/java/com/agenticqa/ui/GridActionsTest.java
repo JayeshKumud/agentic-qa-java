@@ -2,8 +2,8 @@ package com.agenticqa.ui;
 
 import com.agenticqa.ui.SortOrder.Direction;
 import com.agenticqa.ui.SortOrder.Kind;
-import com.agenticqa.ui.healing.FingerprintStore;
-import com.agenticqa.ui.healing.Healer;
+import com.agenticqa.healing.FingerprintStore;
+import com.agenticqa.healing.Healer;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.Page;

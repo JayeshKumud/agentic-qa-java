@@ -1,15 +1,14 @@
 package com.agenticqa.reporting;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+
 
 /**
  * PLACEHOLDER for the company ArtifactoryPublisher: uploads the reports to JFrog Artifactory in the pipeline
  * ({@code TestRunner.afterSuite}). This version uploads nothing. Paste the real implementation here.
  */
+@Slf4j
 public final class ArtifactoryPublisher {
-    private static final Logger logger = LoggerFactory.getLogger(ArtifactoryPublisher.class);
-
     /** URL of the published report; set by {@link #publishArtifactoryReports()}. */
     public static String JFROG_ARTIFACTORY_REPORT_URL = "";
 
@@ -17,6 +16,6 @@ public final class ArtifactoryPublisher {
 
     /** Uploads the reports. Placeholder: uploads nothing. */
     public static void publishArtifactoryReports() {
-        logger.warn("ArtifactoryPublisher is a placeholder: no reports were uploaded");
+        log.warn("ArtifactoryPublisher is a placeholder: no reports were uploaded");
     }
 }

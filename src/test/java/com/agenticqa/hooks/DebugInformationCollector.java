@@ -1,20 +1,19 @@
 package com.agenticqa.hooks;
 
+import lombok.extern.slf4j.Slf4j;
 import com.agenticqa.context.ScenarioContext;
 import com.agenticqa.core.TestSession;
 import com.microsoft.playwright.Page;
 import io.qameta.allure.Allure;
 import io.restassured.response.Response;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Collects what helps to understand a failed scenario and attaches it to Allure as "debug-info": the page's URL
  * and title (if the scenario opened a page) and the last API response ({@link ScenarioContext#getLastResponse()}). Uses
  * {@link TestSession#current()}, so it must run before the browser is closed. Every part is best effort.
  */
+@Slf4j
 public class DebugInformationCollector {
-    private static final Logger logger = LoggerFactory.getLogger(DebugInformationCollector.class);
     private static final int MAX_BODY = 4000;
 
     /** Collects and attaches the debug information of the current scenario. */
@@ -37,7 +36,7 @@ public class DebugInformationCollector {
             info.append("Debug information incomplete: ").append(e.getMessage());
         }
         if (info.isEmpty()) return;
-        logger.info("Debug information:\n{}", info);
+        log.info("Debug information:\n{}", info);
         Allure.addAttachment("debug-info", "text/plain", info.toString());
     }
 }

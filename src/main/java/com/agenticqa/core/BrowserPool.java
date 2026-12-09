@@ -1,6 +1,6 @@
 package com.agenticqa.core;
 
-import com.agenticqa.config.Settings;
+import com.agenticqa.Config;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.Playwright;
@@ -56,7 +56,7 @@ public final class BrowserPool {
      * @return true if {@code ui.maximize} is on and the run is headed
      */
     public static boolean maximized() {
-        return maximized(Settings.isMaximize(), Settings.isHeadless());
+        return maximized(Config.isMaximize(), Config.isHeadless());
     }
 
     /** True if maximize is on and the run is headed. */
@@ -65,7 +65,7 @@ public final class BrowserPool {
     }
 
     private static Worker launch() {
-        String name = Settings.getBrowser().toLowerCase();
+        String name = Config.getBrowser().toLowerCase();
         Playwright playwright = Playwright.create();
         BrowserType type = switch (name) {
             case "firefox" -> playwright.firefox();
@@ -73,8 +73,8 @@ public final class BrowserPool {
             default -> playwright.chromium();
         };
         BrowserType.LaunchOptions launch = new BrowserType.LaunchOptions()
-                .setHeadless(Settings.isHeadless())
-                .setSlowMo(Settings.getSlowMoMs());
+                .setHeadless(Config.isHeadless())
+                .setSlowMo(Config.getSlowMoMs());
         if (name.equals("chromium")) {
             List<String> args = new ArrayList<>(List.of("--disable-dev-shm-usage")); // needed inside containers
             if (maximized()) args.add("--start-maximized");

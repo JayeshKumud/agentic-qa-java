@@ -1,7 +1,6 @@
 package com.agenticqa.reporting;
 
-import com.agenticqa.config.EnvConfig;
-import com.agenticqa.config.Settings;
+import com.agenticqa.Config;
 import com.aventstack.extentreports.service.ExtentService;
 import io.cucumber.plugin.ConcurrentEventListener;
 import io.cucumber.plugin.event.EventPublisher;
@@ -22,7 +21,7 @@ import java.util.Map;
  * {@code environment.properties} and to the Extent report's system info.
  * <p>
  * The results of earlier runs are already gone by then: {@code TestRunner} empties the report folders, including
- * {@value #ALLURE_RESULTS}, before Cucumber starts (see {@code cleanup} in config/common.properties). Without that,
+ * {@value #ALLURE_RESULTS}, before Cucumber starts (see {@code cleanup} in common.properties). Without that,
  * Allure would merge every run it finds there.
  * Listed before the Allure and Extent plugins in {@code @CucumberOptions}, so it runs first.
  */
@@ -57,14 +56,14 @@ public class ReportSetupPlugin implements ConcurrentEventListener {
      * @return label to value, in display order
      */
     private static Map<String, String> environment() {
-        int retries = Settings.getRetryCount();
-        String retryTags = Settings.getRetryTags();
+        int retries = Config.getRetryCount();
+        String retryTags = Config.getRetryTags();
         Map<String, String> info = new LinkedHashMap<>();
-        info.put("Environment", EnvConfig.envName());
-        info.put("UI URL", String.valueOf(Settings.getBaseUrl()));
-        info.put("Browser", Settings.getBrowser() + (Settings.isHeadless() ? " (headless)" : ""));
+        info.put("Environment", Config.getEnvironment());
+        info.put("UI URL", String.valueOf(Config.getBaseUrl()));
+        info.put("Browser", Config.getBrowser() + (Config.isHeadless() ? " (headless)" : ""));
         info.put("Threads", System.getProperty("threads", System.getProperty("dataproviderthreadcount", "?")));
-        info.put("Default mode", Settings.getDefaultMode() + " (@Parallel / @Sequential tags win)");
+        info.put("Default mode", Config.getDefaultMode() + " (@Parallel / @Sequential tags win)");
         info.put("Retries", retries == 0 ? "off" : retries + " for " + (retryTags.isBlank()
                 ? "all scenarios" : retryTags));
         info.put("Tags", System.getProperty("cucumber.filter.tags", "all"));

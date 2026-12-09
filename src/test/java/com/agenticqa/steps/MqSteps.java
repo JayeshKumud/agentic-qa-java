@@ -1,6 +1,7 @@
 package com.agenticqa.steps;
 
-import com.agenticqa.config.Settings;
+import lombok.extern.slf4j.Slf4j;
+import com.agenticqa.Config;
 import com.agenticqa.context.ScenarioContext;
 import com.agenticqa.core.Variables;
 import com.agenticqa.mq.MqMessage;
@@ -10,8 +11,6 @@ import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.testng.SkipException;
 
 import java.util.List;
@@ -31,9 +30,8 @@ import static org.testng.Assert.fail;
  * {@link Keys#MQ_MESSAGE}, the last list under {@link Keys#MQ_MESSAGES}, and the id of the last sent message in the
  * scenario variable {@code mqMessageId}. Scenarios tagged {@code @mq} are skipped unless mq.enabled=true.
  */
+@Slf4j
 public class MqSteps {
-    private static final Logger logger = LoggerFactory.getLogger(MqSteps.class);
-
     /** Scenario variable that holds the JMSMessageID of the last sent message. */
     static final String SENT_ID = "mqMessageId";
 
@@ -55,7 +53,7 @@ public class MqSteps {
     /** Skips {@code @mq} scenarios when no broker is configured (mq.enabled=false). */
     @Before(value = "@mq", order = 4)
     public void requireBroker() {
-        if (!Settings.getBoolean("mq.enabled", false)) {
+        if (!Config.getBoolean("mq.enabled", false)) {
             throw new SkipException("mq.enabled is false: set MQ_ENABLED=true or -Dmq.enabled=true to run @mq scenarios");
         }
     }
@@ -75,7 +73,7 @@ public class MqSteps {
     @Given("the MQ queue {string} is empty")
     public void purge(String queue) {
         int removed = mq().purge(queueName(queue));
-        logger.info("Removed {} message(s) from {}", removed, queueName(queue));
+        log.info("Removed {} message(s) from {}", removed, queueName(queue));
     }
 
     /**
@@ -234,7 +232,7 @@ public class MqSteps {
 
     private void keep(List<MqMessage> messages) {
         context.setMqMessages(messages);
-        messages.forEach(m -> logger.info("MQ message {}: {}", m.messageId(), m.text()));
+        messages.forEach(m -> log.info("MQ message {}: {}", m.messageId(), m.text()));
     }
 
     private void found(MqMessage message, String what) {
@@ -242,6 +240,6 @@ public class MqSteps {
             fail("No " + what);
         }
         context.setMqMessage(message);
-        logger.info("MQ message {}: {}", message.messageId(), message.text());
+        log.info("MQ message {}: {}", message.messageId(), message.text());
     }
 }

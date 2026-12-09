@@ -175,8 +175,7 @@ class and hook that asks for it in its constructor. When the scenario ends, it i
 
 | Field          | What it is                                                    | Created                              |
 |----------------|---------------------------------------------------------------|--------------------------------------|
-| `settings`     | Settings of the active environment (`-Denv=dev/test/uat/ci`)  | when the session is created          |
-| `store`        | A map of data shared between steps (see Q4)                   | when the session is created          |
+| `kept`         | Objects registered for the scenario, such as `ScenarioContext` | when the session is created          |
 | `context`      | The Playwright browser context, with tracing switched on      | lazily, on first `page()`            |
 | `page`         | The browser page                                              | lazily, on first `page()`            |
 | `healer`       | The self-healing locator engine                               | lazily, on first `healer()`          |
@@ -193,7 +192,8 @@ class and hook that asks for it in its constructor. When the scenario ends, it i
   session closes only the context. The browser stays open for the next scenario on that thread, which is faster.
 - **Self-healing.** `healer()` returns the scenario's healer, and `healEvents()` lists the locators it healed, so
   `TestInitializeHooks.closeBrowser()` can report them.
-- **Data store.** `put`, `get` and `has` share typed values between steps (see Q4).
+- **No test data.** The data steps share is in `ScenarioContext` (see Q4); settings are read with the static
+  `Config` getters.
 - **Clean-up.** `close(failed)` stops tracing and closes the context. The trace zip is saved under
   `target/artifacts/traces/` only when the scenario failed. Each close is attempted separately, so a clean-up
   error never hides the real test result.
@@ -335,7 +335,7 @@ can call.
 The name appears in a dozen files:
 
 - **Java (must change or it won't compile):** `TestSession.java` itself (the file name has to match the class),
-  `TestInitializeHooks`, the step classes (`CustomerApiSteps`, `CustomerUiSteps`, `ZoneSteps`), `PageComponentsFactory` and the
+  `TestInitializeHooks`, the step classes (`CustomerApiSteps`, `CustomerUiSteps`, `ZoneSteps`), `PageComponentFactory` and the
   unit tests that use it.
 - **Docs and comments (won't break anything if missed, but would be out of date):** `README.md`, the files in
   `docs/` (including this one), and comments in two feature files.
@@ -373,7 +373,7 @@ public Response searchCustomers(String name) {
 **A new service:** yes, one API class per service, plus model classes for its bodies:
 
 1. Add `XxxApi implements Api` in `src/test/java/com/agenticqa/apis/` with a no-argument constructor that reads
-   `Settings.getBaseUrl()`.
+   `Config.getBaseUrl()`.
 2. Add its request and response models in `apis/model/`.
 3. Call it from steps with `ApiFactory.getApi(XxxApi.class)`.
 
@@ -387,7 +387,7 @@ hook, `order = 1`) binds that same object to the scenario's thread, so code that
 ```java
 TestSession session = TestSession.current();   // the running scenario's session
 Page page = TestSession.currentPage();          // its browser page, opened on first use
-HomePage home = PageComponentsFactory.get(HomePage.class);
+HomePage home = PageComponentFactory.get(HomePage.class);
 ```
 
 There is exactly **one** ThreadLocal, the pointer to the session. Per-scenario data is not kept in separate
@@ -408,6 +408,6 @@ List<Unique> created = context.getCreatedUnique();
 ## API classes in the existing framework's style (`Api`, `ApiFactory`)
 
 The API part keeps the existing framework's shape: API classes with a no-argument constructor, base URL from
-`Settings.getBaseUrl()`, REST Assured calls, created once for the whole run by `ApiFactory.getApi(...)`. Only the
+`Config.getBaseUrl()`, REST Assured calls, created once for the whole run by `ApiFactory.getApi(...)`. Only the
 GUI part uses the session setup above. API and GUI steps share data through `ScenarioContext`. See
 [api.md](api.md).

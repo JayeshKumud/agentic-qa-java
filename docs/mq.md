@@ -33,7 +33,7 @@ systems never get it.
 
 ## Settings
 
-The settings are in `config/common.properties`. Each one comes from an environment variable, and you can override
+The settings are in `src/test/resources/common.properties`. Each one comes from an environment variable, and you can override
 any of them for one run with `-D` (for example `-Dmq.url=...`).
 
 | Key | Environment variable | Default | Meaning |

@@ -1,6 +1,6 @@
 package com.agenticqa.steps;
 
-import com.agenticqa.ui.Pages;
+import com.agenticqa.pages.Pages;
 import io.cucumber.java.en.When;
 
 /** Steps for the home page. */

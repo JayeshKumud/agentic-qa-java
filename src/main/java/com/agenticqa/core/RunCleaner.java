@@ -1,6 +1,6 @@
 package com.agenticqa.core;
 
-import com.agenticqa.config.Settings;
+import com.agenticqa.Config;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 /**
- * Empties the log and report folders of earlier runs ({@code cleanup.folders} in config/common.properties) before a
+ * Empties the log and report folders of earlier runs ({@code cleanup.folders} in common.properties) before a
  * new run starts, so reports, traces, heal logs and the run log show only the new run, also without
  * {@code mvn clean}. Switch it off for one run with {@code -Dcleanup.beforeRun=false}.
  * <p>
@@ -33,13 +33,13 @@ public final class RunCleaner {
      * @return the folders that were emptied
      */
     public static List<Path> clean() {
-        if (!Settings.isCleanupBeforeRun()) {
+        if (!Config.isCleanupBeforeRun()) {
             System.out.println("[CLEANUP] off (cleanup.beforeRun=false): reports of earlier runs are kept");
             return List.of();
         }
         List<Path> keep = rerunFiles(System.getProperty("cucumber.features"));
         List<Path> cleaned = new ArrayList<>();
-        for (String folder : Settings.getCleanupFolders()) {
+        for (String folder : Config.getCleanupFolders()) {
             Path path = Paths.get(folder).normalize();
             if (isUnsafe(path)) {
                 throw new IllegalStateException("cleanup.folders may only name folders inside the project, not '"

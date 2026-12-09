@@ -1,9 +1,8 @@
 package com.agenticqa.mq;
 
-import com.agenticqa.config.Settings;
+import lombok.extern.slf4j.Slf4j;
+import com.agenticqa.Config;
 import org.apache.activemq.ActiveMQSslConnectionFactory;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import javax.jms.BytesMessage;
 import javax.jms.Connection;
@@ -44,9 +43,9 @@ import java.util.function.Predicate;
  *
  * One instance holds one connection; each call opens and closes its own session. Close the instance when done.
  */
+@Slf4j
 public class MqUtil implements AutoCloseable {
 
-    private static final Logger log = LoggerFactory.getLogger(MqUtil.class);
     private static final long POLL_MS = 500;
 
     private final Connection connection;
@@ -150,9 +149,9 @@ public class MqUtil implements AutoCloseable {
      * mq.trustStorePassword from the settings.
      */
     public static MqUtil fromSettings() {
-        return new MqUtil(Settings.require("mq.url"), Settings.get("mq.username"), Settings.get("mq.password"),
-                Settings.get("mq.outQueue"), Settings.getInt("mq.receiveTimeoutMs", 2000),
-                Settings.get("mq.trustStore"), Settings.get("mq.trustStorePassword"));
+        return new MqUtil(Config.require("mq.url"), Config.get("mq.username"), Config.get("mq.password"),
+                Config.get("mq.outQueue"), Config.getInt("mq.receiveTimeoutMs", 2000),
+                Config.get("mq.trustStore"), Config.get("mq.trustStorePassword"));
     }
 
     /** The default out queue (mq.outQueue). */

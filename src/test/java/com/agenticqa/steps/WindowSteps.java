@@ -1,8 +1,8 @@
 package com.agenticqa.steps;
 
-import com.agenticqa.ui.Pages;
-import com.agenticqa.ui.Window;
-import com.agenticqa.ui.WindowNavigator;
+import com.agenticqa.pages.Pages;
+import com.agenticqa.pages.Window;
+import com.agenticqa.pages.shared.WindowNavigator;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 
@@ -79,7 +79,7 @@ public class WindowSteps {
     }
 
     /**
-     * Selects bookings and days on the Price window ({@link com.agenticqa.ui.PricePage#applySearchs}), from a table
+     * Selects bookings and days on the Price window ({@link com.agenticqa.pages.femodule.PricePage#applySearchs}), from a table
      * with one row per field and its values across:
      * <pre>
      * When I apply the search on the Price window
@@ -105,7 +105,7 @@ public class WindowSteps {
 
     /**
      * Checks that the Price window is shown and ready: its title and Search Data button
-     * ({@link com.agenticqa.ui.PricePage#verifyDisplayed()}): {@code Then the Price window is displayed}. Opening the
+     * ({@link com.agenticqa.pages.femodule.PricePage#verifyDisplayed()}): {@code Then the Price window is displayed}. Opening the
      * window already checks this; use it after going back to a Price window that may have changed in between.
      */
     @Then("the Price window is displayed")

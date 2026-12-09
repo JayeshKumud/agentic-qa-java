@@ -16,9 +16,9 @@ scenarios. One scenario can call several REST services, drive a real browser and
 
 ## What the framework does
 
-- **Shared and per-environment config.** `config/common.properties` holds what all environments share (browser,
+- **Shared and per-environment config.** `src/test/resources/common.properties` holds what all environments share (browser,
   headless, wait times). `dev`, `test`, `uat` and `ci` each have a small properties file with their URLs, including
-  the base URL the pages and the API classes use (`Settings.getBaseUrl()`). The default environment is
+  the base URL the pages and the API classes use (`Config.getBaseUrl()`). The default environment is
   `environment` in common.properties (dev); choose another with `-Denv=uat`.
   See [docs/running-tests.md](docs/running-tests.md).
 - **Parallel or sequential, by tag.** `@Parallel` scenarios run on several threads (4 by default,
@@ -32,7 +32,7 @@ scenarios. One scenario can call several REST services, drive a real browser and
   an API step stores the customer it created as "the customer", and the GUI steps search for it and compare the
   page with it (and the other way round).
 - **API classes as in the existing framework.** Each service has an API class with a no-argument constructor
-  that reads its base URL with `Settings.getBaseUrl()` and calls the service with REST Assured
+  that reads its base URL with `Config.getBaseUrl()` and calls the service with REST Assured
   (`CustomerApi.postCustomer(customer)` returns the `Response`). `ApiFactory.getApi(CustomerApi.class)` creates
   each API class once and hands out the same instance. Request and response bodies are model classes
   (`apis/model/Customer`). See [docs/api.md](docs/api.md).
@@ -64,14 +64,16 @@ agentic-qa-java/
 │   └── scripts/job_summary.py           turns run-summary.json into a GitHub job summary
 └── src/
     ├── main/java/com/agenticqa/
-    │   ├── config/                      EnvConfig (loads the properties), Settings (static getters)
+    │   ├── Config.java                  loads the properties, static getters
     │   ├── core/                        TestSession, BrowserPool, Variables, UniqueData
     │   ├── api/                         Api (marker interface), ApiFactory
-    │   └── ui/                          page objects, SharedElements, GridLibrary, LocatorRepository, PageElements
-    │       └── healing/                 HealingPage, HealingLocator, Healer, HealingScorer, Fingerprint(Store), HealEvent
+    │   ├── pages/                       PageComponent, PageComponentFactory, Pages, Window
+    │   │   ├── femodule/                HomePage, PricePage, UniquePage, LoginPage
+    │   │   ├── sample/                  CustomersPage (the sample app)
+    │   │   └── shared/                  CommonActions, GenericPage, SharedElements, WindowNavigator
+    │   ├── ui/                          GridLibrary, GridActions, SortOrder, PageElements, LocatorRepository, BrowserWindow
+    │   └── healing/                     HealingPage, HealingLocator, Healer, HealingScorer, Fingerprint(Store), HealEvent
     ├── main/resources/
-    │   ├── config/common.properties     shared: browser, waits, execution, cleanup, healing, retry
-    │   ├── config/env/                  per environment: UI URL and service base URLs (dev, test, uat, ci)
     │   └── locators/                    grid.json: the data grid's locators (page objects keep theirs in Java)
     ├── test/java/com/agenticqa/
     │   ├── runner/                      TestRunner (Cucumber + TestNG, parallel), ScenarioRetry
@@ -81,9 +83,11 @@ agentic-qa-java/
     │   ├── context/ScenarioContext.java    the data the steps of a scenario share
     │   ├── steps/                       step definitions and cleanup
     │   ├── reporting/                   RunSummaryPlugin (run summary), ReportSetupPlugin (Allure/Extent)
-    │   └── core/, api/, ui/, config/,   unit tests (ApiFactory, Variables, TestSession, LocatorRepository,
-    │       healing/                     Settings, HealingScorer)
+    │   └── core/, api/, ui/, pages/,    unit tests (ApiFactory, Variables, TestSession, LocatorRepository,
+    │       healing/                     Config, HealingScorer, grids, windows)
     └── test/resources/                  features/, allure.properties, extent.properties
+                                         common.properties: shared (browser, waits, execution, cleanup, healing, retry)
+                                         dev/test/uat/ci.properties: per environment (UI URL, service base URLs)
         └── features/{api,ui,e2e}/       Gherkin feature files
 ```
 
@@ -123,7 +127,7 @@ Playwright downloads it on first use.
 ### 3. Check the configuration (optional)
 
 ```bash
-mvn -q compile exec:java -Dexec.mainClass=com.agenticqa.ConfigCheck -Denv=dev
+mvn -q test-compile exec:java -Dexec.classpathScope=test -Dexec.mainClass=com.agenticqa.ConfigCheck -Denv=dev
 ```
 
 This prints the active environment and the settings it will use, with placeholders and `-D` overrides applied.
@@ -136,7 +140,7 @@ This prints the active environment and the settings it will use, with placeholde
 | One suite, by tag | `mvn test -Dcucumber.filter.tags="@api"` |
 | Combined tags | `mvn test -Dcucumber.filter.tags="@ui and not @healing"` |
 | Smoke tests | `mvn test -Dcucumber.filter.tags="@smoke"` |
-| Another environment | `mvn test -Denv=test` or `-Denv=uat` (reads `config/env/<name>.properties`) |
+| Another environment | `mvn test -Denv=test` or `-Denv=uat` (reads `src/test/resources/<name>.properties`) |
 | More or fewer threads | `mvn test -Dthreads=8` (`-Dthreads=1` runs one scenario at a time) |
 | Retry failed scenarios | `mvn test -Dretry.count=2 -Dretry.tags="@ui"` (default: the `retry` section of the env file) |
 | Re-run what failed last time | `mvn test -Dcucumber.features=@target/reports/failed-scenarios.txt` |
@@ -202,7 +206,7 @@ public class ItemApi implements Api {
     private final String itemsPath;
 
     public ItemApi() {
-        this.baseUrl = Settings.getBaseUrl();
+        this.baseUrl = Config.getBaseUrl();
         this.itemsPath = "/items";
     }
 
@@ -226,7 +230,8 @@ Steps get it with `ApiFactory.getApi(ItemApi.class)`. Request and response bodie
 
 ### 3. A new page
 
-1. Create a page object in `src/main/java/com/agenticqa/ui/` that implements `PageComponents`, with one field
+1. Create a page object in `src/main/java/com/agenticqa/pages/<module>/` (like `pages/femodule/`) that
+   implements `PageComponent`, with one field
    per element, set in the constructor on a self-healing page (`this.page = HealingPage.of(page, healer, this)`):
    ```java
    this.searchInput = this.page.locator("#search-input");                       // heals
@@ -267,7 +272,7 @@ anything the scenario creates for cleanup.
 
 ### 5. A new environment
 
-Copy `src/main/resources/config/env/test.properties` to `<name>.properties`, change the URLs (or the variable names) and run
+Copy `src/test/resources/test.properties` to `<name>.properties` in the same folder, change the URLs (or the variable names) and run
 with `-Denv=<name>`.
 
 ## CI

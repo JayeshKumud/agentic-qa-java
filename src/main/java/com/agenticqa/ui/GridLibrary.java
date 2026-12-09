@@ -1,7 +1,8 @@
 package com.agenticqa.ui;
 
-import com.agenticqa.config.Settings;
-import com.agenticqa.ui.healing.Healer;
+import com.agenticqa.pages.shared.CommonActions;
+import com.agenticqa.Config;
+import com.agenticqa.healing.Healer;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.PlaywrightException;
@@ -131,9 +132,9 @@ public final class GridLibrary {
         CommonActions.assertVisible(el.within(root, "header"), "the header of " + name());
         try {
             el.within(root, "loadingOverlay").waitFor(new Locator.WaitForOptions()
-                    .setState(WaitForSelectorState.HIDDEN).setTimeout(Settings.getAssertionMs()));
+                    .setState(WaitForSelectorState.HIDDEN).setTimeout(Config.getAssertionMs()));
         } catch (PlaywrightException stillLoading) {
-            Assert.fail(name() + " was still loading after " + Settings.getAssertionMs() + " ms, on " + page.url());
+            Assert.fail(name() + " was still loading after " + Config.getAssertionMs() + " ms, on " + page.url());
         }
         CommonActions.assertVisible(el.within(root, "rowsOrNoRows").first(),
                 "a row or the 'no rows' message of " + name());
@@ -265,7 +266,7 @@ public final class GridLibrary {
             String cells = columnCells(column.getKey());
             if (!waitForMatch(cells, column.getValue())) {
                 Assert.fail("'" + column.getValue() + "' was not shown in the grid column '" + column.getKey()
-                        + "' within " + Settings.getAssertionMs() + " ms, on " + page.url());
+                        + "' within " + Config.getAssertionMs() + " ms, on " + page.url());
             }
             List<String> found = matchingCells(cells, column.getValue()).stream().map(place -> place.get(0)).toList();
             if (rowIndexes == null) {
@@ -476,7 +477,7 @@ public final class GridLibrary {
      * checking every 100 ms.
      */
     private boolean waitForMatch(String cellSelector, String value) {
-        long end = System.currentTimeMillis() + Settings.getAssertionMs();
+        long end = System.currentTimeMillis() + Config.getAssertionMs();
         while (true) {
             if (!matchingCells(cellSelector, value).isEmpty()) return true;
             if (System.currentTimeMillis() >= end) return false;

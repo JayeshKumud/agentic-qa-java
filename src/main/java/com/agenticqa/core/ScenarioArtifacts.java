@@ -1,6 +1,6 @@
 package com.agenticqa.core;
 
-import com.agenticqa.config.Settings;
+import com.agenticqa.Config;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Tracing;
@@ -86,7 +86,7 @@ final class ScenarioArtifacts {
     Path keepVideo(Video video, boolean failed) {
         if (video == null) return null;
         Path kept = null;
-        if (failed || Settings.keepsAllVideos()) {
+        if (failed || Config.keepsAllVideos()) {
             try {
                 Path file = file("videos", ".webm");
                 video.saveAs(file);

@@ -19,7 +19,7 @@
     <allure.version>2.29.0</allure.version>
     <extent.adapter.version>1.14.0</extent.adapter.version>
     <activemq.version>5.18.6</activemq.version>
-    <!-- overridable: mvn test -Denv=test -Dthreads=8; empty env = the environment: value of config/common.yaml -->
+    <!-- overridable: mvn test -Denv=test -Dthreads=8; empty env = the environment: value in src/test/resources/common.properties -->
     <env></env>
     <threads>4</threads>
   </properties>
@@ -35,13 +35,20 @@
       <artifactId>jackson-databind</artifactId>
       <version>${jackson.version}</version>
     </dependency>
-    <!-- Cucumber tag expressions, used by Settings.retryAppliesTo to choose which scenarios may be retried -->
+    <!-- Cucumber tag expressions, used by Config.retryAppliesTo to choose which scenarios may be retried -->
     <dependency>
       <groupId>io.cucumber</groupId>
       <artifactId>tag-expressions</artifactId>
       <version>6.1.0</version>
     </dependency>
-    <!-- Logging: classes log with SLF4J (LoggerFactory.getLogger(X.class)); slf4j-simple prints the lines,
+    <!-- Lombok: @Slf4j (a SLF4J log field) and @Getter; only needed while compiling -->
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <version>1.18.26</version>
+      <scope>provided</scope>
+    </dependency>
+    <!-- Logging: classes log with SLF4J through Lombok @Slf4j (a static log field); slf4j-simple prints the lines,
          formatted by src/test/resources/simplelogger.properties, and RunLog copies them into target/logs/run.log -->
     <dependency>
       <groupId>org.slf4j</groupId>

@@ -16,12 +16,12 @@ mvn allure:report                                     # Allure HTML from the las
 
 ## Configuration: common.properties plus one file per environment
 
-Settings come from two properties files in [`src/main/resources/config`](../src/main/resources/config):
+Settings come from two properties files in [`src/test/resources`](../src/test/resources), side by side:
 
 | File | Holds |
 |---|---|
-| [`common.properties`](../src/main/resources/config/common.properties) | what every environment shares: browser, headless, viewport, **wait times**, execution mode, cleanup, healing, retry defaults |
-| `env/<name>.properties` | only what differs per environment: the **base URL** (`ui.baseUrl`, used by the pages and the API classes), and the odd override (headless off in dev, longer waits in UAT, retry count) |
+| [`common.properties`](../src/test/resources/common.properties) | what every environment shares: browser, headless, viewport, **wait times**, execution mode, cleanup, healing, retry defaults |
+| `<name>.properties` (`dev`, `test`, `uat`, `ci`) | only what differs per environment: the **base URL** (`ui.baseUrl`, used by the pages and the API classes), and the odd override (headless off in dev, longer waits in UAT, retry count) |
 
 The environment file is loaded on top of `common.properties`: a key it sets wins, every other key comes from
 `common.properties`.
@@ -38,19 +38,19 @@ the known ones.
 
 ### Reading settings in code
 
-`Settings` has static methods. Named getters for the framework's own settings, and generic ones for any key:
+`Config` has static methods only. Named getters for the framework's own settings, and generic ones for any key:
 
 ```java
-Settings.getBaseUrl()                 // ui.baseUrl
-Settings.isHeadless()                 // ui.headless
-Settings.getActionMs()                // ui.waits.actionMs
-Settings.getJksUsername()             // jks.username
-Settings.getApiUrl("service")         // https://service-kt-5.test (https:// + name + - + environmentChunk + baseUrl)
+Config.getBaseUrl()                 // ui.baseUrl
+Config.isHeadless()                 // ui.headless
+Config.getActionMs()                // ui.waits.actionMs
+Config.getJksUsername()             // jks.username
+Config.getApiUrl("service")         // https://service-kt-5.test (https:// + name + - + environmentChunk + baseUrl)
 
-Settings.get("sct.cllid")             // any key, null if not set
-Settings.get("url.feature", "x")      // with a fallback
-Settings.require("cloud")             // fails if not set
-Settings.getInt("ui.slowMoMs", 0)     // also getBoolean, getDouble, getList (comma separated)
+Config.get("sct.cllid")             // any key, null if not set
+Config.get("url.feature", "x")      // with a fallback
+Config.require("cloud")             // fails if not set
+Config.getInt("ui.slowMoMs", 0)     // also getBoolean, getDouble, getList (comma separated)
 ```
 
 ### Browser and wait times (common.properties)
@@ -99,7 +99,7 @@ baseUrl=.test
 environmentChunk=kt-5
 ```
 
-Read them with `Settings.getJksUsername()`, `Settings.getJksPassword()`, or any key with `Settings.get("sct.cllid")`.
+Read them with `Config.getJksUsername()`, `Config.getJksPassword()`, or any key with `Config.get("sct.cllid")`.
 Values are printed as they are (`ConfigCheck`, logs). Override per run with `-Djks.password=...`, or use a
 placeholder such as `jks.password=${UAT_JKS_PASSWORD}` so the real value stays out of the file.
 
@@ -123,14 +123,15 @@ Any setting can be overridden for one run with a system property of the same key
 Print what a run will use, with both files merged, placeholders and overrides applied:
 
 ```bash
-mvn -q compile exec:java -Dexec.mainClass=com.agenticqa.ConfigCheck -Denv=uat
+mvn -q test-compile exec:java -Dexec.classpathScope=test -Dexec.mainClass=com.agenticqa.ConfigCheck -Denv=uat
 ```
 
 ### Adding an environment
 
-Copy `test.properties` to `<name>.properties`, change the hosts (or the variable names) and run with
-`-Denv=<name>`. Add the name to `EnvConfig.KNOWN` so it shows in the error message for unknown names. Anything
-the new environment shares with the others stays in `common.properties`.
+Copy `src/test/resources/test.properties` to `<name>.properties` in the same folder, change the hosts (or the variable names) and run with
+`-Denv=<name>`. Add the name to `Config.KNOWN` so it shows in the error message for unknown names. Anything
+the new environment shares with the others stays in `common.properties`. The names `common`, `allure`, `extent`
+and `simplelogger` are taken by other properties files there and cannot be environments.
 
 ## Parallel or sequential: `@Parallel` and `@Sequential`
 
@@ -156,7 +157,7 @@ Feature: A zone id set in one step and read in the next steps
 
 Tags are compared ignoring case, but must be spelled `@Sequential` and `@Parallel`. `TestRunner` has two TestNG
 test methods: `runParallelScenario` with a `parallel = true` data provider, and `runSequentialScenario` with a
-`parallel = false` one. Each data provider picks its scenarios with `Settings.Execution.modeOf(tags)`. TestNG
+`parallel = false` one. Each data provider picks its scenarios with `Config.modeOf(tags)`. TestNG
 runs the two methods one after the other, so while the sequential scenarios run, nothing else does. Use
 `@Sequential` for scenarios that change shared state (global settings, one fixed account, a whole table) and
 would disturb others. The console shows the split: `[EXECUTION] 30 scenario(s) run in parallel`,

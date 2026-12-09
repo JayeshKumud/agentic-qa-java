@@ -8,18 +8,18 @@ Healing does not replace fixing selectors. It keeps one renamed id from failing 
 
 | Class / file | Role |
 |---|---|
-| [`SmartLocator`](../src/main/java/com/agenticqa/ui/healing/SmartLocator.java) | One element of a page object: a stable **key** (`customers.searchInput`), a readable **description** (`search input`) and the **selector** to try first. `locator()` asks the healer to resolve it on every use. |
-| [`Healer`](../src/main/java/com/agenticqa/ui/healing/Healer.java) | The engine. There is one per scenario, created by `TestSession.healer()`. It decides between "selector works", "heal" and "give up". |
-| [`Fingerprint`](../src/main/java/com/agenticqa/ui/healing/Fingerprint.java) | What an element looked like: tag, id, name, type, placeholder, aria-label, text, classes, and what stays when those change: its role, labels, accessible name and container. It also holds the JavaScript that reads these values in the browser (`CAPTURE_JS`) and that suggests Playwright locators for it (`LOCATOR_HINTS_JS`). |
-| [`FingerprintStore`](../src/main/java/com/agenticqa/ui/healing/FingerprintStore.java) | The baseline: one JSON file per environment, `healing/fingerprints.<env>.json` ([`ci`](../healing/fingerprints.ci.json), [`dev`](../healing/fingerprints.dev.json)), shared by every scenario in the JVM. Local runs update it; a pipeline's run does not. |
-| [`AcceptFingerprints`](../src/main/java/com/agenticqa/ui/healing/AcceptFingerprints.java) | Copies a pipeline's updated baseline over the environment's baseline, on purpose. |
+| [`SmartLocator`](../src/main/java/com/agenticqa/healing/SmartLocator.java) | One element of a page object: a stable **key** (`customers.searchInput`), a readable **description** (`search input`) and the **selector** to try first. `locator()` asks the healer to resolve it on every use. |
+| [`Healer`](../src/main/java/com/agenticqa/healing/Healer.java) | The engine. There is one per scenario, created by `TestSession.healer()`. It decides between "selector works", "heal" and "give up". |
+| [`Fingerprint`](../src/main/java/com/agenticqa/healing/Fingerprint.java) | What an element looked like: tag, id, name, type, placeholder, aria-label, text, classes, and what stays when those change: its role, labels, accessible name and container. It also holds the JavaScript that reads these values in the browser (`CAPTURE_JS`) and that suggests Playwright locators for it (`LOCATOR_HINTS_JS`). |
+| [`FingerprintStore`](../src/main/java/com/agenticqa/healing/FingerprintStore.java) | The baseline: one JSON file per environment, `healing/fingerprints.<env>.json` ([`ci`](../healing/fingerprints.ci.json), [`dev`](../healing/fingerprints.dev.json)), shared by every scenario in the JVM. Local runs update it; a pipeline's run does not. |
+| [`AcceptFingerprints`](../src/main/java/com/agenticqa/healing/AcceptFingerprints.java) | Copies a pipeline's updated baseline over the environment's baseline, on purpose. |
 | [`HealingReportPlugin`](../src/test/java/com/agenticqa/reporting/HealingReportPlugin.java) | Writes the healing report, `target/healing/healing-report.html` and `.json`. |
-| [`HealingScorer`](../src/main/java/com/agenticqa/ui/healing/HealingScorer.java) | Pure scoring logic, no browser: how similar is a page element to the stored fingerprint (0..1). It is unit tested in `HealingScorerTest`. |
-| [`HealEvent`](../src/main/java/com/agenticqa/ui/healing/HealEvent.java) | The record of one heal: old and new selector, score, runner-up score, URL and time, and for a page object's locator the Playwright code to put in its place (`suggestion`). |
+| [`HealingScorer`](../src/main/java/com/agenticqa/healing/HealingScorer.java) | Pure scoring logic, no browser: how similar is a page element to the stored fingerprint (0..1). It is unit tested in `HealingScorerTest`. |
+| [`HealEvent`](../src/main/java/com/agenticqa/healing/HealEvent.java) | The record of one heal: old and new selector, score, runner-up score, URL and time, and for a page object's locator the Playwright code to put in its place (`suggestion`). |
 
 ## Configuration
 
-The `healing.*` keys are in `src/main/resources/config/common.properties`; an environment file can override any of them:
+The `healing.*` keys are in `src/test/resources/common.properties`; an environment file can override any of them:
 
 ```properties
 # false = every SmartLocator behaves like a plain Playwright locator
@@ -51,9 +51,9 @@ writes it.
   and commit:
 
 ```bash
-mvn -q compile exec:java -Dexec.mainClass=com.agenticqa.ui.healing.AcceptFingerprints
+mvn -q compile exec:java -Dexec.mainClass=com.agenticqa.healing.AcceptFingerprints
 #   every updated copy in target/healing
-mvn -q compile exec:java -Dexec.mainClass=com.agenticqa.ui.healing.AcceptFingerprints -Dexec.args="downloads/fingerprints.ci.updated.json"
+mvn -q compile exec:java -Dexec.mainClass=com.agenticqa.healing.AcceptFingerprints -Dexec.args="downloads/fingerprints.ci.updated.json"
 #   one file, from a pipeline's artifact
 ```
 
@@ -88,7 +88,7 @@ flowchart TD
 
 ### 1. Resolving a locator (`Healer.resolve`)
 
-Page objects write their locators on a self-healing page (`page.locator("#search-input")`, [`HealingPage`](../src/main/java/com/agenticqa/ui/healing/HealingPage.java)). Nothing is resolved when the locator is created: each action on it (`searchInput.fill(text)`) first calls `Healer.resolve`, then runs on what it found, because the lookup must run against the page as it is now. Calls that may rightly find nothing (`count`, `isVisible`, `isHidden`, `all`, a `waitFor` for HIDDEN) are checked as they are and never start a heal. Locator file entries ([`PageElements`](../src/main/java/com/agenticqa/ui/PageElements.java), used by the grid) go through the same `resolve` via `SmartLocator`. See [locators.md](locators.md).
+Page objects write their locators on a self-healing page (`page.locator("#search-input")`, [`HealingPage`](../src/main/java/com/agenticqa/healing/HealingPage.java)). Nothing is resolved when the locator is created: each action on it (`searchInput.fill(text)`) first calls `Healer.resolve`, then runs on what it found, because the lookup must run against the page as it is now. Calls that may rightly find nothing (`count`, `isVisible`, `isHidden`, `all`, a `waitFor` for HIDDEN) are checked as they are and never start a heal. Locator file entries ([`PageElements`](../src/main/java/com/agenticqa/ui/PageElements.java), used by the grid) go through the same `resolve` via `SmartLocator`. See [locators.md](locators.md).
 
 1. **Healing off.** The plain `page.locator(selector)` is returned. Nothing is captured.
 2. **Already healed in this scenario.** The cached replacement selector is returned at once, so the probe wait is paid only once per element per scenario. The cache lives in the `Healer`, so the next scenario starts clean.
@@ -265,7 +265,7 @@ Steps can also assert on heals: `no locator was healed` and `the "<description>"
 ## Using it in a page object
 
 A locator heals when the page object finds it on its healing `page`, and never when it finds it on `plainPage`
-([`CustomersPage`](../src/main/java/com/agenticqa/ui/CustomersPage.java)):
+([`CustomersPage`](../src/main/java/com/agenticqa/pages/sample/CustomersPage.java)):
 
 ```java
 public final Locator searchInput;   // set in the constructor:

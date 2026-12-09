@@ -1,10 +1,10 @@
 package com.agenticqa.core;
 
-import com.agenticqa.config.Settings;
-import com.agenticqa.ui.PageComponents;
-import com.agenticqa.ui.healing.ElementLookup;
-import com.agenticqa.ui.healing.HealEvent;
-import com.agenticqa.ui.healing.Healer;
+import com.agenticqa.Config;
+import com.agenticqa.pages.PageComponent;
+import com.agenticqa.healing.ElementLookup;
+import com.agenticqa.healing.HealEvent;
+import com.agenticqa.healing.Healer;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Page;
@@ -54,7 +54,7 @@ public class TestSession {
 
     /** Objects that live as long as the scenario, by type ({@link #keep}). */
     private final Map<Class<?>, Object> kept = new HashMap<>();
-    private final Map<Class<? extends PageComponents>, PageComponents> pageComponents = new HashMap<>();
+    private final Map<Class<? extends PageComponent>, PageComponent> pageComponents = new HashMap<>();
     /** Per window: the column that picks its grid ({@link #useGrid}); no entry = the window's only grid. */
     private final Map<Page, String> gridColumns = new IdentityHashMap<>();
     /** Per window: the locator name of the container that picks its grid ({@link #useGridIn}). */
@@ -181,15 +181,15 @@ public class TestSession {
 
     /**
      * The scenario's page object of a type, created with {@code create} on first use and reused after that.
-     * Used by {@code PageComponentsFactory}; the pages are dropped with the session.
+     * Used by {@code PageComponentFactory}; the pages are dropped with the session.
      *
      * @param type   the page class, for example HomePage.class
      * @param create creates the page when this scenario has none of that type yet
      * @param <T>    the page type
      * @return the scenario's instance of that page
      */
-    public synchronized <T extends PageComponents> T pageComponent(Class<T> type, Supplier<T> create) {
-        PageComponents existing = pageComponents.get(type);
+    public synchronized <T extends PageComponent> T pageComponent(Class<T> type, Supplier<T> create) {
+        PageComponent existing = pageComponents.get(type);
         if (existing == null) {
             existing = create.get();
             pageComponents.put(type, existing);
@@ -206,7 +206,7 @@ public class TestSession {
      * @param <T>  the page type
      * @return the page object
      */
-    public synchronized <T extends PageComponents> T putPageComponent(Class<T> type, T page) {
+    public synchronized <T extends PageComponent> T putPageComponent(Class<T> type, T page) {
         pageComponents.put(type, page);
         return page;
     }
@@ -218,7 +218,7 @@ public class TestSession {
      * @param <T>  the page type
      * @return the page object, or null
      */
-    public synchronized <T extends PageComponents> T knownPageComponent(Class<T> type) {
+    public synchronized <T extends PageComponent> T knownPageComponent(Class<T> type) {
         return type.cast(pageComponents.get(type));
     }
 
@@ -264,7 +264,7 @@ public class TestSession {
 
     /**
      * The grid container chosen for a window in the scenario running on this thread, for
-     * {@code PageComponents.grid()}.
+     * {@code PageComponent.grid()}.
      *
      * @param window the window
      * @return the container's locator name, or null if none was chosen or no scenario is running on this thread
@@ -283,7 +283,7 @@ public class TestSession {
     }
 
     /**
-     * The grid column chosen for a window in the scenario running on this thread, for {@code PageComponents.grid()}.
+     * The grid column chosen for a window in the scenario running on this thread, for {@code PageComponent.grid()}.
      *
      * @param window the window
      * @return the column, or null if none was chosen or no scenario is running on this thread
@@ -311,29 +311,29 @@ public class TestSession {
     private void startBrowser() {
         Browser browser = BrowserPool.browser();
         boolean maximized = BrowserPool.maximized();
-        int width = Settings.getViewportWidth();
-        int height = Settings.getViewportHeight();
+        int width = Config.getViewportWidth();
+        int height = Config.getViewportHeight();
         Browser.NewContextOptions options = new Browser.NewContextOptions()
-                .setBaseURL(Settings.getBaseUrl())
-                .setIgnoreHTTPSErrors(Settings.isIgnoreHttpsErrors());
-        if (!Settings.getPermissions().isEmpty()) {
-            options.setPermissions(Settings.getPermissions()); // no Allow/Block prompt, also in new windows
+                .setBaseURL(Config.getBaseUrl())
+                .setIgnoreHTTPSErrors(Config.isIgnoreHttpsErrors());
+        if (!Config.getPermissions().isEmpty()) {
+            options.setPermissions(Config.getPermissions()); // no Allow/Block prompt, also in new windows
         }
         if (maximized) {
             options.setViewportSize(null); // the page uses the real, maximized window size
         } else {
             options.setViewportSize(width, height);
         }
-        if (Settings.recordsVideo()) {
+        if (Config.recordsVideo()) {
             options.setRecordVideoDir(ScenarioArtifacts.VIDEO_RECORDING_DIR);
             if (!maximized) {
                 options.setRecordVideoSize(width, height); // full size, not scaled down
             }
         }
         context = browser.newContext(options);
-        context.setDefaultTimeout(Settings.getActionMs());
-        context.setDefaultNavigationTimeout(Settings.getNavigationMs());
-        PlaywrightAssertions.setDefaultAssertionTimeout(Settings.getAssertionMs()); // assertThat would otherwise use 5 s
+        context.setDefaultTimeout(Config.getActionMs());
+        context.setDefaultNavigationTimeout(Config.getNavigationMs());
+        PlaywrightAssertions.setDefaultAssertionTimeout(Config.getAssertionMs()); // assertThat would otherwise use 5 s
         context.tracing().start(new Tracing.StartOptions()
                 .setScreenshots(true).setSnapshots(true).setSources(false));
     }

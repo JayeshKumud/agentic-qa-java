@@ -234,7 +234,7 @@ A table with a Name column and a Select column, where each Select button carries
 <tr><td>NBE</td><td><button class="button button-small button-kkk role_login_NBE">Select</button></td></tr>
 ```
 
-One method with a parameter serves every row ([`HomePage`](../src/main/java/com/agenticqa/ui/HomePage.java)):
+One method with a parameter serves every row ([`HomePage`](../src/main/java/com/agenticqa/pages/femodule/HomePage.java)):
 
 ```java
 // HomePage

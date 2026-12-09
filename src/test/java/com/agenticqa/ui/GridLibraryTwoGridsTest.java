@@ -1,7 +1,8 @@
 package com.agenticqa.ui;
 
+import com.agenticqa.pages.femodule.PricePage;
 import com.agenticqa.core.TestSession;
-import com.agenticqa.ui.healing.Healer;
+import com.agenticqa.healing.Healer;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.BrowserType;

@@ -1,5 +1,6 @@
 package com.agenticqa.hooks;
 
+import lombok.extern.slf4j.Slf4j;
 import com.agenticqa.api.ApiFactory;
 import com.agenticqa.apis.EnergyProfileCalculatorApi;
 import com.agenticqa.apis.UnitManagerApi;
@@ -7,9 +8,9 @@ import com.agenticqa.context.ScenarioContext;
 import com.agenticqa.core.TestSession;
 import com.agenticqa.reporting.HealingReportPlugin;
 import com.agenticqa.reporting.TestExecutionResult;
-import com.agenticqa.ui.WindowNavigator;
-import com.agenticqa.ui.healing.ElementLookup;
-import com.agenticqa.ui.healing.HealEvent;
+import com.agenticqa.pages.shared.WindowNavigator;
+import com.agenticqa.healing.ElementLookup;
+import com.agenticqa.healing.HealEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.microsoft.playwright.Page;
@@ -19,8 +20,6 @@ import io.cucumber.java.AfterStep;
 import io.cucumber.java.Before;
 import io.cucumber.java.Scenario;
 import io.qameta.allure.Allure;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.testng.SkipException;
 
 import java.io.ByteArrayInputStream;
@@ -41,7 +40,7 @@ import java.util.stream.Collectors;
  * <ul>
  *   <li>{@link #bindSession} (order 1) binds the session first, so {@code TestSession.current()} works in every
  *       later hook and step.</li>
- *   <li>BrowserFactory / PageComponentsFactory calls are TestSession calls; {@code session.close} stops the trace
+ *   <li>BrowserFactory / PageComponentFactory calls are TestSession calls; {@code session.close} stops the trace
  *       and saves the video, so stopTraces is part of {@link #closeBrowser}.</li>
  *   <li>{@code session.close} also deletes this scenario's own raw video recording, never the whole traces or
  *       videos folder (that would delete the files of scenarios running in parallel): {@code RunCleaner} empties
@@ -63,8 +62,8 @@ import java.util.stream.Collectors;
  * &#64;After   1   teardownData           delete the zone, then record the result (last, so it has the full duration)
  * </pre>
  */
+@Slf4j
 public class TestInitializeHooks {
-    private static final Logger logger = LoggerFactory.getLogger(TestInitializeHooks.class);
     private static final ObjectMapper HEALS_JSON =
             new ObjectMapper();
 
@@ -116,15 +115,15 @@ public class TestInitializeHooks {
     @Before(order = 2)
     public void checkTags(Scenario scenario) {
         List<String> tags = new ArrayList<>(scenario.getSourceTagNames());
-        logger.info("Tags found - {} ", tags);
+        log.info("Tags found - {} ", tags);
         // RetryContext.setTags(tags) is not needed: ScenarioRetry reads the scenario's tags itself
         boolean isMuted = tags.stream().map(String::toUpperCase).anyMatch(t -> t.contains("@MUTED"));
         if (isMuted) {
-            logger.info("This test is muted. Hence, skipping this test....");
+            log.info("This test is muted. Hence, skipping this test....");
             throw new SkipException("Skipping this test");
         }
         if (tags.isEmpty()) {
-            logger.error("No tags found...");
+            log.error("No tags found...");
             throw new AssertionError("No tags found. Expected a tag starting with @PRGBATR- followed by 4-6 digits.");
         }
         String jiraTCTag = null;
@@ -135,12 +134,12 @@ public class TestInitializeHooks {
             }
         }
         if (jiraTCTag == null) {
-            logger.error("Missing required @PRGBATR- tag. Tags found - {} ", tags);
+            log.error("Missing required @PRGBATR- tag. Tags found - {} ", tags);
             throw new AssertionError("Missing required @PRGBATR- jira test case tag.");
         }
         Pattern pattern = Pattern.compile("^@PRGBATR-\\d{4,6}$", Pattern.CASE_INSENSITIVE);
         if (!pattern.matcher(jiraTCTag).matches()) {
-            logger.error("Invalid tag format. The first tag that starts with @PRGBATR- must be exactly @PRGBATR- followed by 4-6 digits. Found: " + jiraTCTag);
+            log.error("Invalid tag format. The first tag that starts with @PRGBATR- must be exactly @PRGBATR- followed by 4-6 digits. Found: " + jiraTCTag);
             throw new AssertionError(
                     "Invalid tag format. The first tag that starts with @PRGBATR- must be exactly @PRGBATR- followed by 4-6 digits. Found: " + jiraTCTag
             );
@@ -171,7 +170,7 @@ public class TestInitializeHooks {
 
                 scenario.attach(screenshot, "image/png", screenshotName);
             } catch (Exception e) {
-                logger.error("Failed to take screenshot: {}", e.getMessage());
+                log.error("Failed to take screenshot: {}", e.getMessage());
             }
         }
     }
@@ -203,7 +202,7 @@ public class TestInitializeHooks {
                 + System.lineSeparator()
                 + lookups.stream().limit(LOOKUPS_LOGGED).map(ElementLookup::describe)
                         .collect(Collectors.joining(System.lineSeparator()));
-        logger.error(text);
+        log.error(text);
         scenario.attach(text, "text/plain", "element lookups"); // cucumber.html and Allure
         if (ExtentCucumberAdapter.getCurrentStep() != null) {
             ExtentCucumberAdapter.addTestStepLog("<pre>" + text.replace("&", "&amp;").replace("<", "&lt;")
@@ -228,7 +227,7 @@ public class TestInitializeHooks {
                 // read by HealingReportPlugin for the healing report (target/healing/healing-report.html)
                 scenario.attach(HEALS_JSON.writeValueAsString(heals), "application/json", HealingReportPlugin.ATTACHMENT);
             } catch (JsonProcessingException e) {
-                logger.warn("Cannot attach the heals as JSON: {}", e.getMessage());
+                log.warn("Cannot attach the heals as JSON: {}", e.getMessage());
             }
         }
         if (scenario.isFailed() && session.hasPage()) {
@@ -280,7 +279,7 @@ public class TestInitializeHooks {
 
     @After(order = 1)
     public void teardownData(Scenario scenario) {
-        logger.info("Clearing after scenario data");
+        log.info("Clearing after scenario data");
         UnitManagerApi unitManagerApi = ApiFactory.getApi(UnitManagerApi.class);
         EnergyProfileCalculatorApi epcApi = ApiFactory.getApi(EnergyProfileCalculatorApi.class);
 
@@ -290,14 +289,14 @@ public class TestInitializeHooks {
             try {
                 long zoneId = context.getZoneId();
                 unitManagerApi.deleteZone(zoneId, true);
-                logger.info("{} zone deleted successfully", zoneId);
+                log.info("{} zone deleted successfully", zoneId);
                 try {
                     epcApi.deleteZoneSummaries(Set.of(zoneId));
                 } catch (AssertionError e) {
-                    logger.info("Epc delete zone summary endpoint was not available: {}", e.getMessage());
+                    log.info("Epc delete zone summary endpoint was not available: {}", e.getMessage());
                 }
             } catch (Exception | AssertionError e) {
-                logger.info("No zones found to delete");
+                log.info("No zones found to delete");
             }
         }
         long testEndTime = System.currentTimeMillis();
@@ -325,14 +324,14 @@ public class TestInitializeHooks {
             testExecutionResult.setStatus("Passed");
         }
         testExecutionMap.put(testId, testExecutionResult);
-        logger.info("Test Result is {}", testResult);
+        log.info("Test Result is {}", testResult);
     }
 
     private static void attachToAllure(String name, String type, Path file, String extension) {
         try {
             Allure.addAttachment(name, type, new ByteArrayInputStream(Files.readAllBytes(file)), extension);
         } catch (Exception ex) {
-            logger.error("Exception encountered when attaching {}: {}", file, ex.getMessage());
+            log.error("Exception encountered when attaching {}: {}", file, ex.getMessage());
         }
     }
 }

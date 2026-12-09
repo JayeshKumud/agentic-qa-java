@@ -6,7 +6,7 @@ import com.agenticqa.ui.GridLibrary;
 import com.agenticqa.ui.SortOrder;
 import com.agenticqa.ui.SortOrder.DateOrder;
 import com.agenticqa.ui.SortOrder.Kind;
-import com.agenticqa.ui.WindowNavigator;
+import com.agenticqa.pages.shared.WindowNavigator;
 import com.microsoft.playwright.Locator;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;

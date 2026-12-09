@@ -1,8 +1,8 @@
 package com.agenticqa.ui;
 
 import com.agenticqa.ui.LocatorRepository.Definition;
-import com.agenticqa.ui.healing.Healer;
-import com.agenticqa.ui.healing.SmartLocator;
+import com.agenticqa.healing.Healer;
+import com.agenticqa.healing.SmartLocator;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 

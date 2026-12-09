@@ -3,10 +3,10 @@
 A page object writes its locators in Java, with Playwright's own methods, one field per element (as the TypeScript
 framework's `readonly` fields), and a method for a locator that takes a value. It uses no
 locator file. The locators heal themselves ([healing.md](healing.md)), because the page object finds them on a
-**self-healing page** ([`HealingPage`](../src/main/java/com/agenticqa/ui/healing/HealingPage.java)):
+**self-healing page** ([`HealingPage`](../src/main/java/com/agenticqa/healing/HealingPage.java)):
 
 ```java
-public class CustomersPage implements PageComponents {
+public class CustomersPage implements PageComponent {
 
     private final Page page;        // its locators heal
     private final Page plainPage;   // the same window: its locators never heal
@@ -54,7 +54,7 @@ as it is at that moment.
 
 When the app changes an id, you fix it in the page object's constructor (or locator method). After a heal, the log names the line
 to fix: `[HEAL] HEALED search input: '#search-input' -> '#customer-search' ... - update CustomersPage.java:72`.
-(The real [`CustomersPage`](../src/main/java/com/agenticqa/ui/CustomersPage.java) finds every element by id, because
+(The real [`CustomersPage`](../src/main/java/com/agenticqa/pages/sample/CustomersPage.java) finds every element by id, because
 the self-healing scenarios rename ids.)
 
 ## `page` or `plainPage`
@@ -96,11 +96,11 @@ An element inside another one (a cell in a row): `row.locator(".col-name")`.
 ## Assertions
 
 Playwright's `assertThat(locator)` accepts only Playwright's own locator class. For page objects' locators, use
-[`HealingAssertions`](../src/main/java/com/agenticqa/ui/healing/HealingAssertions.java). It finds the element
+[`HealingAssertions`](../src/main/java/com/agenticqa/healing/HealingAssertions.java). It finds the element
 first, healing it if needed:
 
 ```java
-import static com.agenticqa.ui.healing.HealingAssertions.assertThat;
+import static com.agenticqa.healing.HealingAssertions.assertThat;
 
 assertThat(pages.customers().pageIndicator()).hasText("Page 1 of 2");
 assertThat(pages.customers().rows()).hasCount(0);     // a plainPage locator: never healed
@@ -138,11 +138,11 @@ file of its own through [`PageElements`](../src/main/java/com/agenticqa/ui/PageE
 
 ## Adding a page
 
-1. Create the page object: it implements `PageComponents` and has a public `(Page page, Healer healer)` constructor
+1. Create the page object: it implements `PageComponent` and has a public `(Page page, Healer healer)` constructor
    as above, one method per element, and a `verifyDisplayed()` that ends with `shared().waitUntilReady()`
    ([page-components.md](page-components.md#waiting-until-a-page-is-ready)).
 2. Add a method for it to `Pages` (`public XxxPage xxx() { return get(XxxPage.class); }`) and call `pages.xxx()` in
    the steps.
 
-[`HealingPageTest`](../src/test/java/com/agenticqa/ui/HealingPageTest.java) shows a page object healing a renamed id
+[`HealingPageTest`](../src/test/java/com/agenticqa/healing/HealingPageTest.java) shows a page object healing a renamed id
 without the application.

@@ -1,5 +1,6 @@
 package com.agenticqa.reporting;
 
+import lombok.extern.slf4j.Slf4j;
 import com.agenticqa.hooks.TestInitializeHooks;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -8,8 +9,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.cucumber.plugin.ConcurrentEventListener;
 import io.cucumber.plugin.event.EventPublisher;
 import io.cucumber.plugin.event.TestRunFinished;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -25,8 +24,8 @@ import java.util.List;
  * <p>
  * Register it in {@code @CucumberOptions(plugin = "com.agenticqa.reporting.JsonReporter")}.
  */
+@Slf4j
 public class JsonReporter implements ConcurrentEventListener {
-    private static final Logger logger = LoggerFactory.getLogger(JsonReporter.class);
     private static final ObjectMapper MAPPER = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
 
     /** Where the summary is written. */
@@ -57,7 +56,7 @@ public class JsonReporter implements ConcurrentEventListener {
             Files.createDirectories(file.getParent());
             MAPPER.writeValue(file.toFile(), testExecutionSummaryJO);
         } catch (IOException e) {
-            logger.error("Could not write {}: {}", file, e.getMessage());
+            log.error("Could not write {}: {}", file, e.getMessage());
         }
     }
 }

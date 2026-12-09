@@ -1,9 +1,9 @@
 package com.agenticqa.reporting;
 
-import com.agenticqa.config.Settings;
-import com.agenticqa.ui.healing.Fingerprint;
-import com.agenticqa.ui.healing.FingerprintStore;
-import com.agenticqa.ui.healing.HealEvent;
+import com.agenticqa.Config;
+import com.agenticqa.healing.Fingerprint;
+import com.agenticqa.healing.FingerprintStore;
+import com.agenticqa.healing.HealEvent;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -74,7 +74,7 @@ public class HealingReportPlugin implements ConcurrentEventListener {
      * @param dir the report folder
      */
     public HealingReportPlugin(String dir) {
-        this.dir = Paths.get(dir.isBlank() ? Settings.getHealingReportDir() : dir);
+        this.dir = Paths.get(dir.isBlank() ? Config.getHealingReportDir() : dir);
     }
 
     @Override
@@ -183,7 +183,7 @@ public class HealingReportPlugin implements ConcurrentEventListener {
                     Map<String, Fingerprint> fingerprints) {
 
         static Baseline of(FingerprintStore store) {
-            if (store == null) return new Baseline(Settings.getFingerprintsFile(), null, false, List.of(), List.of(), Map.of());
+            if (store == null) return new Baseline(Config.getFingerprintsFile(), null, false, List.of(), List.of(), Map.of());
             Map<String, Fingerprint> changed = new LinkedHashMap<>();
             Set<String> keys = new LinkedHashSet<>(store.added());
             keys.addAll(store.updated());
@@ -208,10 +208,10 @@ public class HealingReportPlugin implements ConcurrentEventListener {
             sorted.sort(Comparator.comparing(h -> h.heal().at()));
             List<Fix> fixes = fixes(sorted);
             Map<String, Object> settings = new LinkedHashMap<>();
-            settings.put("enabled", Settings.isHealingEnabled());
-            settings.put("minScore", Settings.getMinScore());
-            settings.put("probeTimeoutMs", Settings.getProbeTimeoutMs());
-            settings.put("environment", Settings.getEnvironment());
+            settings.put("enabled", Config.isHealingEnabled());
+            settings.put("minScore", Config.getMinScore());
+            settings.put("probeTimeoutMs", Config.getProbeTimeoutMs());
+            settings.put("environment", Config.getEnvironment());
             Totals totals = new Totals(sorted.size(), (int) sorted.stream().filter(h -> !h.expected()).count(),
                     (int) sorted.stream().filter(ScenarioHeal::expected).count(),
                     (int) sorted.stream().map(ScenarioHeal::location).distinct().count(),
