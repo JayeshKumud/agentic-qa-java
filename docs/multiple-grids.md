@@ -6,13 +6,13 @@ window you say which one: by a column that only that grid has.
 
 ```gherkin
 When I open the Price Booking window
-And I use the grid with column "Booking"        # the grid that has a Booking column
+And I use the grid with column "Header 1"       # the grid that has a Header 1 column
 Then the Price grid is loaded
 When I check the Price grid rows matching
-  | Booking | Booking A |
-And I use the grid with column "Customer"       # now the other grid
-Then in the grid rows matching, "Status" is "Open"
-  | Customer | Ada |
+  | Header 1 | Value A |
+And I use the grid with column "Header 2"       # now the other grid
+Then in the grid rows matching, "Header 3" is "Value C"
+  | Header 2 | Value B |
 ```
 
 ## Why a grid has to be picked
@@ -37,8 +37,8 @@ error. Now a lookup can only reach the picked grid.
 
 | Step | Does |
 |---|---|
-| `When I use the grid with column "Booking"` | picks the grid of the current window that has a column with that header, and waits until it has loaded |
-| `When I use the grid in "bookingsGrid"` | picks the grid in an element of the page: `bookingsGrid` is a locator in the current page's locator file ([below](#grids-with-the-same-columns-pick-by-container)); waits until it has loaded |
+| `When I use the grid with column "Header 1"` | picks the grid of the current window that has a column with that header, and waits until it has loaded |
+| `When I use the grid in "firstGrid"` | picks the grid in an element of the page: `firstGrid` is a locator in the current page's locator file ([below](#grids-with-the-same-columns-pick-by-container)); waits until it has loaded |
 | `When I use the only grid` | goes back to the window's single grid (clears a column or a container choice) |
 
 After `I use the grid with column` or `I use the grid in`, **every grid step on that window** works on the picked grid:
@@ -69,50 +69,50 @@ The choice belongs to **the window** it was made on:
 
 Pick a column that **only that grid** has, and write its header exactly as shown (case and spaces count):
 
-| Grids | Booking grid's columns | Customer grid's columns | Pick with |
+| Grids | First grid's columns | Second grid's columns | Pick with |
 |---|---|---|---|
-| Booking and Customer | Booking, Status, Price | Customer, Status | `"Booking"` or `"Price"` for the first, `"Customer"` for the second; **not** `"Status"` |
+| two grids | Header 1, Header 3, Header 4 | Header 2, Header 3 | `"Header 1"` or `"Header 4"` for the first, `"Header 2"` for the second; **not** `"Header 3"` |
 
 `I use the grid with column` waits for the grid at once, so a wrong choice fails at that step, not later:
 
 | Message | Means | Fix |
 |---|---|---|
-| `2 grids have a 'Status' column on <url>: pick the grid by a column only it has, or by its container ...` | both grids have that column | pick a column only one of them has, or [pick by container](#grids-with-the-same-columns-pick-by-container) |
-| `Expected the grid with the column 'Bookings' to be shown within 15000 ms, on <url>` | no grid has that column (yet) | check the header text; open the tab or panel that shows the grid first |
-| `2 grids on <url>: pick one by a column only it has, with the step 'I use the grid with column "Booking"' or pricePage.grid("Booking")` | a grid step ran on a window with two grids, and none was picked | add `I use the grid with column "..."` or `I use the grid in "..."` before it |
+| `2 grids have a 'Header 3' column on <url>: pick the grid by a column only it has, or by its container ...` | both grids have that column | pick a column only one of them has, or [pick by container](#grids-with-the-same-columns-pick-by-container) |
+| `Expected the grid with the column 'Header 5' to be shown within 15000 ms, on <url>` | no grid has that column (yet) | check the header text; open the tab or panel that shows the grid first |
+| `2 grids on <url>: pick one by a column only it has, with the step 'I use the grid with column ...' ...` | a grid step ran on a window with two grids, and none was picked | add `I use the grid with column "..."` or `I use the grid in "..."` before it |
 
 ## In Java
 
 ```java
 GridLibrary grid = pages.price().grid();               // the Price window's grid: the only one, or the one picked
-GridLibrary bookings = pages.price().grid("Booking");  // the grid with a Booking column, whatever was picked
-GridLibrary inPanel = pages.price().gridIn("bookingsGrid"); // the grid in PricePage's bookingsGrid() element
+GridLibrary grid1 = pages.price().grid("Header 1");  // the grid with a Header 1 column, whatever was picked
+GridLibrary inPanel = pages.price().gridIn("firstGrid"); // the grid in PricePage's firstGrid element
 GridLibrary chosen = windows.current().grid();         // the current window's grid, as GridSteps uses it
-new GridLibrary(page, healer, "Booking");              // the same, without a page object
-new GridLibrary(page, healer, page.locator("#bookings"), "#bookings"); // a container, without a page object
+new GridLibrary(page, healer, "Header 1");              // the same, without a page object
+new GridLibrary(page, healer, page.locator("#first-grid"), "#first-grid"); // a container, without a page object
 ```
 
 Every method of a `GridLibrary` stays inside its grid:
 
 ```java
-GridLibrary bookings = pages.price().grid("Booking").waitUntilLoaded();
-bookings.contains("Booking", "Booking A");                          // waits for the value
-Locator rows = bookings.rows(Map.of("Booking", "Booking A"));       // rows of this grid only
-bookings.values(Map.of("Booking", "Booking A"), "Status");
-bookings.elements(Map.of("Booking", "Booking A"), "checkbox").all().forEach(Locator::check);
-bookings.cellIn(rows, "Price").locator("span.something");
+GridLibrary grid1 = pages.price().grid("Header 1").waitUntilLoaded();
+grid1.contains("Header 1", "Value A");                          // waits for the value
+Locator rows = grid1.rows(Map.of("Header 1", "Value A"));       // rows of this grid only
+grid1.values(Map.of("Header 1", "Value A"), "Header 3");
+grid1.elements(Map.of("Header 1", "Value A"), "checkbox").all().forEach(Locator::check);
+grid1.cellIn(rows, "Header 4").locator("span.something");
 ```
 
-`grid("Booking")` always gives the grid with that column, `gridIn("bookingsGrid")` the grid in that element;
+`grid("Header 1")` always gives the grid with that column, `gridIn("firstGrid")` the grid in that element;
 `grid()` follows the choice of the window. A step class of
 your own that uses `windows.current().grid()` or `pages.price().grid()` therefore follows `I use the grid with
 column` without any extra code:
 
 ```java
 @When("I tick the {string} rows")
-public void tickRows(String booking) {
+public void tickRows(String value) {
     GridLibrary grid = windows.current().grid().waitUntilLoaded();   // the picked grid
-    grid.elements(Map.of("Booking", booking), "checkbox").all().forEach(Locator::check);
+    grid.elements(Map.of("Header 1", value), "checkbox").all().forEach(Locator::check);
 }
 ```
 
@@ -122,8 +122,8 @@ For anything `GridLibrary` has no method for, `root()` is the grid element itsel
 stay inside that grid:
 
 ```java
-Locator bookingsGrid = pages.price().grid("Booking").waitUntilLoaded().root();
-bookingsGrid.locator("button:has-text('Export')").click();          // that grid's Export button only
+Locator firstGrid = pages.price().grid("Header 1").waitUntilLoaded().root();
+firstGrid.locator("button:has-text('Export')").click();          // that grid's Export button only
 ```
 
 Call `waitUntilLoaded()` first when the grid may still be loading: `root()` does not wait. On a window with two
@@ -134,14 +134,14 @@ grids and nothing picked, `grid().root()` finds both, so pick one first.
 The step stores the choice in the scenario's session; code can do the same:
 
 ```java
-session.useGrid(windows.current().window(), "Booking");   // like I use the grid with column "Booking"
-session.useGridIn(windows.current().window(), "bookingsGrid"); // like I use the grid in "bookingsGrid"
+session.useGrid(windows.current().window(), "Header 1");   // like I use the grid with column "Header 1"
+session.useGridIn(windows.current().window(), "firstGrid"); // like I use the grid in "firstGrid"
 session.useGrid(windows.current().window(), null);        // like I use the only grid (clears both kinds)
 session.gridColumn(window);                                // the column picked for a window, or null
 session.gridContainer(window);                             // the container picked for a window, or null
 ```
 
-Prefer `grid("Booking")` or `gridIn("bookingsGrid")` in code: it says which grid it uses where it is used.
+Prefer `grid("Header 1")` or `gridIn("firstGrid")` in code: it says which grid it uses where it is used.
 
 ## Grids with the same columns: pick by container
 
@@ -149,34 +149,34 @@ When both grids show exactly the same columns, no column tells them apart. Pick 
 instead. Add that element to the page object as a locator field (for the Price window, `PricePage`):
 
 ```java
-/** The panel around the Bookings grid. */
-public final Locator bookingsGrid;
+/** The panel around the first grid. */
+public final Locator firstGrid;
 
 // in the constructor
-this.bookingsGrid = this.plainPage.locator("#bookings");
+this.firstGrid = this.plainPage.locator("#first-grid");
 ```
 
 Then pick it:
 
 ```gherkin
-When I use the grid in "bookingsGrid"
+When I use the grid in "firstGrid"
 Then the Price grid is loaded
 ```
 
 ```java
-GridLibrary bookings = pages.price().gridIn("bookingsGrid").waitUntilLoaded();
+GridLibrary grid1 = pages.price().gridIn("firstGrid").waitUntilLoaded();
 ```
 
-The locator can point at the element **around** the grid (a panel, a tab, a `div` with an id: `#bookings`) or at the
-**grid element itself** (`#bookings .ag-root-wrapper`); either way the grid is the one in it, and the container is
+The locator can point at the element **around** the grid (a panel, a tab, a `div` with an id: `#first-grid`) or at the
+**grid element itself** (`#first-grid .ag-root-wrapper`); either way the grid is the one in it, and the container is
 never healed. The name is looked up in the page object the step works on (`windows.current()`, with
 `locatorNamed`), so the locator belongs in that page object, not in `grid.json`.
 
 | Message | Means | Fix |
 |---|---|---|
-| `PricePage has no locator 'bookingGrid': add a field public final Locator bookingGrid (set in the constructor), or use one of: ...` (IllegalArgumentException) | the current page object has no locator with that name | check the spelling, or add the locator field |
-| `Expected the grid in 'bookingsGrid' to be shown within 15000 ms, on <url>` | the element has no grid in it (yet), or the locator finds nothing | check the selector; open the tab or panel that shows the grid first |
-| `2 grids in 'bookingsGrid' on <url>: make its locator match the element around one grid only` | the element holds both grids, or the locator finds several elements | make the selector narrower |
+| `PricePage has no locator 'firstGrd': add a field public final Locator firstGrd (set in the constructor), or use one of: ...` (IllegalArgumentException) | the current page object has no locator with that name | check the spelling, or add the locator field |
+| `Expected the grid in 'firstGrid' to be shown within 15000 ms, on <url>` | the element has no grid in it (yet), or the locator finds nothing | check the selector; open the tab or panel that shows the grid first |
+| `2 grids in 'firstGrid' on <url>: make its locator match the element around one grid only` | the element holds both grids, or the locator finds several elements | make the selector narrower |
 
 `I use the grid in` checks the grid before keeping the choice, so a wrong name or container fails at that step and
 leaves the earlier choice as it was.

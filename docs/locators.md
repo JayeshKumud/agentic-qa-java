@@ -115,7 +115,7 @@ To get the plain Playwright locator, for code that needs Playwright's own class:
 ## A step that names an element
 
 `locatorNamed(name)` returns a page object's locator by its name: a public method without parameters that
-returns a `Locator`, or a `Locator` field. The step `I use the grid in "bookingsGrid"` uses it. An unknown name
+returns a `Locator`, or a `Locator` field. The step `I use the grid in "firstGrid"` uses it. An unknown name
 fails with the page's locator names.
 
 ## Locator files (grids)

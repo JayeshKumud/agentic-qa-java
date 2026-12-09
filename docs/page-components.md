@@ -13,7 +13,7 @@ pages.customers().open().search(name);
 pages.home().selectRole(role);
 pages.klm().open();                       // KLM GUI, its own URL: gui.klm.url
 pages.gsn().open();                       // GSN GUI, its own URL: gui.gsn.url
-pages.get(OrdersPage.class);              // a page that has no named method yet
+pages.get(ItemsPage.class);              // a page that has no named method yet
 ```
 
 `Pages` holds only the scenario's session and calls `PageComponentsFactory.get(type, session)`, so it needs no
@@ -139,9 +139,9 @@ Nothing to register. A class that implements `PageComponents` and has a public `
 constructor can be used at once, in the same style as `HomePage`:
 
 ```java
-public class OrdersPage implements PageComponents {
+public class ItemsPage implements PageComponents {
 
-    public static final String PAGE_TITLE = "Orders";
+    public static final String PAGE_TITLE = "Items";
 
     private final Page page;        // its locators heal
     private final Page plainPage;   // its locators never heal
@@ -149,39 +149,39 @@ public class OrdersPage implements PageComponents {
 
     /** The search box. */
     public final Locator searchInput;
-    /** The "No orders found" message; may rightly be missing. */
-    public final Locator noOrders;
+    /** The "No items found" message; may rightly be missing. */
+    public final Locator noItems;
 
-    public OrdersPage(Page page, Healer healer) {
+    public ItemsPage(Page page, Healer healer) {
         this.page = HealingPage.of(page, healer, this);
         this.plainPage = HealingPage.plain(page);
         this.healer = healer;
         this.searchInput = this.page.getByPlaceholder("Search by name");
-        this.noOrders = this.plainPage.getByText("No orders found");
+        this.noItems = this.plainPage.getByText("No items found");
     }
 
     @Override public Page window()   { return plainPage; }
     @Override public Healer healer() { return healer; }
 
     @Override
-    public OrdersPage verifyDisplayed() {
+    public ItemsPage verifyDisplayed() {
         CommonActions.assertTitle(page, PAGE_TITLE);                        // 1. the right page
-        CommonActions.assertVisible(searchInput, "the orders search box");   // 2. its own element is there
+        CommonActions.assertVisible(searchInput, "the items search box");   // 2. its own element is there
         shared().waitUntilReady();                                           // 3. it has finished loading
         return this;
     }
 }
 
-// in Pages, so steps can call pages.orders()
-public OrdersPage orders() {
-    return get(OrdersPage.class);
+// in Pages, so steps can call pages.items()
+public ItemsPage items() {
+    return get(ItemsPage.class);
 }
 ```
 
-Until the named method is added, `pages.get(OrdersPage.class)` works too.
+Until the named method is added, `pages.get(ItemsPage.class)` works too.
 
 If the constructor is missing, `PageComponentsFactory` fails with
-`OrdersPage needs a public constructor (Page page, Healer healer)`. How to write the locators:
+`ItemsPage needs a public constructor (Page page, Healer healer)`. How to write the locators:
 [locators.md](locators.md).
 
 ## Waiting until a page is ready

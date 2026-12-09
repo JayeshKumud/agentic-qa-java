@@ -223,7 +223,7 @@ context inside that browser.
 Steps in a scenario often live in **different classes**. For example, `customers_page.feature`:
 
 ```gherkin
-Given a customer named "Ada Lovelace" exists                       # CustomerApiSteps
+Given a customer named "Name A" exists                       # CustomerApiSteps
 When I search the customers page for that customer                 # CustomerUiSteps
 Then the results show only that customer with status "active"      # CustomerUiSteps
 ```
@@ -298,10 +298,10 @@ class needs belongs in one of the shared objects above.
 
 ### Adding a new shared value
 
-1. Add a private field with a getter and a setter to `ScenarioContext`, for example `private String orderId;` with
-   `getOrderId()` and `setOrderId(String)`.
+1. Add a private field with a getter and a setter to `ScenarioContext`, for example `private String itemId;` with
+   `getItemId()` and `setItemId(String)`.
 2. Make sure each step class that needs it takes `ScenarioContext` in its constructor.
-3. Store it with `context.setOrderId(id)` and read it with `context.getOrderId()`.
+3. Store it with `context.setItemId(id)` and read it with `context.getItemId()`.
 
 ---
 

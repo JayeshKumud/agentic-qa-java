@@ -45,7 +45,7 @@ Settings.getBaseUrl()                 // ui.baseUrl
 Settings.isHeadless()                 // ui.headless
 Settings.getActionMs()                // ui.waits.actionMs
 Settings.getJksUsername()             // jks.username
-Settings.getApiUrl("customers")       // https://customers-kt-5.test (https:// + name + - + environmentChunk + baseUrl)
+Settings.getApiUrl("service")         // https://service-kt-5.test (https:// + name + - + environmentChunk + baseUrl)
 
 Settings.get("sct.cllid")             // any key, null if not set
 Settings.get("url.feature", "x")      // with a fallback

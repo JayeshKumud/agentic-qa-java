@@ -187,7 +187,7 @@ API and GUI steps can be mixed; they share "the customer" through the scenario's
 Feature: Customer journey
 
   Scenario: A customer created through the API is shown on the page
-    Given a customer named "Ada Lovelace" exists
+    Given a customer named "Name A" exists
     When I search the customers page for that customer
     Then the results show only that customer with status "active"
 ```
@@ -197,23 +197,23 @@ Feature: Customer journey
 Write an API class in `src/test/java/com/agenticqa/apis/`, in the same style as `CustomerApi`:
 
 ```java
-public class OrderApi implements Api {
+public class ItemApi implements Api {
     private final String baseUrl;
-    private final String ordersPath;
+    private final String itemsPath;
 
-    public OrderApi() {
+    public ItemApi() {
         this.baseUrl = Settings.getBaseUrl();
-        this.ordersPath = "/orders";
+        this.itemsPath = "/items";
     }
 
-    public Response postOrder(Object orderToPost) {
+    public Response postItem(Object itemToPost) {
         Response response = RestAssured.given()
                 .header("Accept", "*/*")
                 .contentType(ContentType.JSON)
-                .body(orderToPost)
-                .post(baseUrl + ordersPath);
+                .body(itemToPost)
+                .post(baseUrl + itemsPath);
         if (response.getStatusCode() != 201) {
-            Assert.fail("Error posting Order. Status code: " + response.getStatusCode()
+            Assert.fail("Error posting Item. Status code: " + response.getStatusCode()
                     + " : " + response.getBody().asString());
         }
         return response;
@@ -221,7 +221,7 @@ public class OrderApi implements Api {
 }
 ```
 
-Steps get it with `ApiFactory.getApi(OrderApi.class)`. Request and response bodies are model classes in
+Steps get it with `ApiFactory.getApi(ItemApi.class)`. Request and response bodies are model classes in
 `apis/model/`. See [docs/api.md](docs/api.md).
 
 ### 3. A new page
@@ -243,25 +243,25 @@ Put them in `src/test/java/com/agenticqa/steps/`. Take what you need through the
 PicoContainer creates one instance per scenario:
 
 ```java
-public class OrderSteps {
+public class ItemSteps {
     private final ScenarioContext context;
     private final ServiceCleanup cleanup;
 
-    public OrderSteps(ScenarioContext context, ServiceCleanup cleanup) {
+    public ItemSteps(ScenarioContext context, ServiceCleanup cleanup) {
         this.context = context;
         this.cleanup = cleanup;
     }
 
-    @When("I place an order")
-    public void placeOrder() {
-        Order order = ApiFactory.getApi(OrderApi.class).postOrder(new Order(...)).as(Order.class);
-        context.setOrder(order);                                                 // later GUI or API steps read it
-        cleanup.add("order " + order.getId(), () -> ApiFactory.getApi(OrderApi.class).deleteOrder(order.getId()));
+    @When("I add an item")
+    public void addItem() {
+        Item item = ApiFactory.getApi(ItemApi.class).postItem(new Item(...)).as(Item.class);
+        context.setItem(item);                                                 // later GUI or API steps read it
+        cleanup.add("item " + item.getId(), () -> ApiFactory.getApi(ItemApi.class).deleteItem(item.getId()));
     }
 }
 ```
 
-To share data between step classes, add a field with a getter and a setter to `ScenarioContext` (`setOrder` above)
+To share data between step classes, add a field with a getter and a setter to `ScenarioContext` (`setItem` above)
 and ask for it in the step class's constructor; see [docs/scenario-context.md](docs/scenario-context.md). Register
 anything the scenario creates for cleanup.
 

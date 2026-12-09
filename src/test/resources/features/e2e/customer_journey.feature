@@ -1,7 +1,7 @@
 @ui @e2e
 Feature: Customer journey across the page and the API
   One customer moves back and forth between the browser and the REST API. Every step works on "the customer"
-  that the previous steps stored in the scenario's TestSession (key Keys.CUSTOMER), so no step needs ids,
+  that the previous steps stored in the scenario's ScenarioContext (getCustomer), so no step needs ids,
   names or emails written in the feature file:
     - the UI step that adds the customer reads its id from the results table and stores it,
     - the API steps use that id, and store the customer the API returns (with its new status),

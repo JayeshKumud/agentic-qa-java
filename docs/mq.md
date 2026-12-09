@@ -8,16 +8,16 @@ this page). The example feature is
 
 ```gherkin
 @api @mq @Sequential
-Feature: Order messages
+Feature: Item messages
 
   @PRGBATR-1020
-  Scenario: The order reply arrives on the out queue
+  Scenario: The item reply arrives on the out queue
     Given the MQ queue "out" is empty
     When I send to the MQ queue "out" with properties
-      | orderId | 42                |
-      | body    | {"orderId": "42"} |
-    And I read the MQ message matching "orderId = '42'" from the MQ queue "out" within 10 seconds
-    Then the MQ message property "orderId" is "42"
+      | itemId | 42                |
+      | body    | {"itemId": "42"} |
+    And I read the MQ message matching "itemId = '42'" from the MQ queue "out" within 10 seconds
+    Then the MQ message property "itemId" is "42"
     And the MQ message contains "42"
 ```
 
@@ -106,12 +106,12 @@ bodies, selectors and expected texts can use scenario variables such as `${zoneI
 ```gherkin
 When I send to the MQ queue "IN.QUEUE":
   """
-  {"orderId": "${orderId}", "zone": "${zoneId}"}
+  {"itemId": "${itemId}", "zone": "${zoneId}"}
   """
 When I send to the MQ queue "IN.QUEUE" with properties
-  | orderId   | 42                |
+  | itemId   | 42                |
   | eventType | ORDER_CREATED     |
-  | body      | {"orderId": "42"} |
+  | body      | {"itemId": "42"} |
 ```
 
 Each send stores the `JMSMessageID` of the message in the scenario variable `${mqMessageId}`. Systems that reply
@@ -131,7 +131,7 @@ with the request's id as the correlation id can then be read with
 | Step | What it does |
 |---|---|
 | `When I read all messages from the MQ queue "out"` | reads messages until none comes for `mq.receiveTimeoutMs`; saves them as the message list |
-| `When I read the MQ message matching "orderId = '42'" from the MQ queue "out" within 10 seconds` | reads the first message the [JMS selector](#selectors) matches |
+| `When I read the MQ message matching "itemId = '42'" from the MQ queue "out" within 10 seconds` | reads the first message the [JMS selector](#selectors) matches |
 | `When I read the MQ message with correlation id "C-1" from the MQ queue "out" within 10 seconds` | reads the message with that `JMSCorrelationID` |
 | `When I read the MQ message containing "99" from the MQ queue "out" within 10 seconds` | waits for a message whose body contains the text and reads only that one; the other messages stay on the queue |
 
@@ -142,7 +142,7 @@ Each read step that reads one message fails if no message arrives within the tim
 | Step | Checks |
 |---|---|
 | `Then the MQ message contains "42"` | the body of the saved message |
-| `Then the MQ message property "orderId" is "42"` | a property of the saved message |
+| `Then the MQ message property "itemId" is "42"` | a property of the saved message |
 | `Then 2 MQ messages were returned` | the size of the saved message list (`1 MQ message was returned` also works) |
 | `Then one of the MQ messages contains "A-2"` | at least one body in the saved message list contains the text |
 
@@ -152,10 +152,10 @@ A selector is a JMS message selector, which works like an SQL `WHERE` clause on 
 (not its body). Selectors are case-sensitive:
 
 ```text
-orderId = '42'
+itemId = '42'
 eventType = 'ORDER_CREATED' AND zone = 'Z1'
 JMSCorrelationID = 'C-1'
-JMSType = 'Order'
+JMSType = 'Item'
 priority > 4
 ```
 
@@ -172,7 +172,7 @@ The steps save what they find in the scenario's context (see [scenario-context.m
 
 ```java
 MqMessage reply = context.getMqMessage();
-String orderId = (String) reply.property("orderId");
+String itemId = (String) reply.property("itemId");
 String body = reply.text();            // TextMessage text, or a BytesMessage read as UTF-8
 ```
 
@@ -182,8 +182,8 @@ String body = reply.text();            // TextMessage text, or a BytesMessage re
 try (MqUtil mq = MqUtil.fromSettings()) {                        // or new MqUtil(url, user, password, "OUT.QUEUE")
     List<MqMessage> all = mq.browseAll(mq.outQueue());           // look, leave on the queue
     List<MqMessage> read = mq.readAll(mq.outQueue());            // read and remove all
-    String id = mq.send("IN.QUEUE", "{\"orderId\":42}", Map.of("orderId", "42"));
-    Optional<MqMessage> one = mq.readOne(mq.outQueue(), "orderId = '42'", 10_000);
+    String id = mq.send("IN.QUEUE", "{\"itemId\":42}", Map.of("itemId", "42"));
+    Optional<MqMessage> one = mq.readOne(mq.outQueue(), "itemId = '42'", 10_000);
     Optional<MqMessage> reply = mq.readByCorrelationId(mq.outQueue(), id, 10_000);
     Optional<MqMessage> seen = mq.waitForMessage(mq.outQueue(), m -> m.contains("42"), 10_000);
 }

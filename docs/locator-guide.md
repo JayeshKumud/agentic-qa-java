@@ -12,7 +12,7 @@ self-healing `page` (a method only for a locator that takes a value):
 this.searchInput = this.page.locator("#search-input");
 this.signInButton = this.page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign in"));
 
-searchInput.fill("Ada");     // the page object's actions use the fields
+searchInput.fill("Name A");     // the page object's actions use the fields
 signInButton.click();
 ```
 
@@ -101,7 +101,7 @@ From most to least stable. Take the first one the element has:
 | XPath, two attributes | `xpath=//*[@type='submit' and @name='login']` | an element with both attributes |
 | XPath, by text | `xpath=//span[text()='Total']` | a span whose text is exactly "Total" |
 | XPath, contains text | `xpath=//div[contains(text(),'Invalid')]` | a div whose text contains "Invalid" |
-| XPath, parent | `xpath=//td[text()='Ada']/..` | the row (parent) of the cell "Ada" |
+| XPath, parent | `xpath=//td[text()='Name A']/..` | the row (parent) of the cell "Name A" |
 | chained | `div.menu >> text=Save` | "Save" inside `div.menu`; each part searches inside the previous result |
 | label | `internal:label="Username or email"i` | the **input** whose label is "Username or email" |
 
@@ -279,10 +279,10 @@ this.loginButton = this.page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOption
 or, if the text may be translated: `page.locator("[type=submit][name=login]")`
 
 ```html
-<input placeholder="Search customers" class="form-control">
+<input placeholder="Search" class="form-control">
 ```
 ```java
-this.searchInput = this.page.getByPlaceholder("Search customers");
+this.searchInput = this.page.getByPlaceholder("Search");
 ```
 
 ```html
@@ -300,14 +300,14 @@ this.invalidLoginError = this.plainPage.getByText("Invalid username or password"
 ```
 
 ```html
-<tr><td>Ada Lovelace</td><td><button>Delete</button></td></tr>
+<tr><td>Name A</td><td><button>Delete</button></td></tr>
 ```
 ```java
 public Locator deleteButtonOfRow(String name) {
     return plainPage.locator("xpath=//tr[td[text()='" + name + "']]//button[text()='Delete']");
 }
 
-deleteButtonOfRow("Ada Lovelace").click();
+deleteButtonOfRow("Name A").click();
 ```
 
 ## 7. Common mistakes

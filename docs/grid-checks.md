@@ -62,7 +62,7 @@ in that order. The second row (optional; empty or `auto` works the kind out) say
 | `number` | by value; commas, signs, currency and percent allowed | `1,250.50`, `-3`, `$20`, `15%` |
 | `date` | by day and time; day first unless `date MDY` | `2026-01-31`, `31/01/2026`, `31 Jan 2026`, `27/05/2011 x1:06` |
 | `time` | by time of day, also with a letter, seconds, am/pm, over 24 h | `K5:22`, `14:05:30`, `2:30 pm` |
-| `text` | alphabetically, ignoring case and accents | `ada`, `Alan`, `Émile` |
+| `text` | alphabetically, ignoring case and accents | `abc`, `Abd`, `Ébe` |
 | `natural` | text with its numbers compared as numbers | `A1:3` before `A1:21`, `C3` before `C10` |
 
 AG Grid sorts by changing each row's `row-index` without moving the rows in the page, so the values are read in

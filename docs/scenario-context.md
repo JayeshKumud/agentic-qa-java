@@ -65,11 +65,11 @@ A getter returns null (or an empty list or map) when no step set the value. Chec
 Add a private field and its getter and setter: an `add...` method for a list, a `put...` method for a map.
 
 ```java
-/** The order the scenario placed. */
-private Order order;
+/** The item the scenario added. */
+private Item item;
 
-public Order getOrder() { return order; }
-public void setOrder(Order order) { this.order = order; }
+public Item getItem() { return item; }
+public void setItem(Item item) { this.item = item; }
 ```
 
 ## From code that PicoContainer does not create

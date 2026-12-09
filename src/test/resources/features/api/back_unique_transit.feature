@@ -1,7 +1,7 @@
 @api @Parallel
 Feature: Back unique transit uses the uniques stored earlier in the scenario
-  A step stores each unique by its base name in the scenario's TestSession (Keys.BASE_UNIQUE). BackUniqueTransit
-  reads them with TestSession.current() and swaps each base name for its registration id. Values that are not a
+  A step stores each unique by its base name in the scenario's ScenarioContext (putBaseUnique). BackUniqueTransit
+  reads them with ScenarioContext.current() and swaps each base name for its registration id. Values that are not a
   stored base name are used as written. Parallel scenarios never see each other's uniques.
 
   @PRGBATR-1001
