@@ -1,8 +1,7 @@
 @api @Parallel
 Feature: A zone id set in one step and read in the next steps
   "Given a unique zone id is set" creates a number no other scenario gets, even when scenarios run in parallel.
-  Later steps of the same scenario read the same zone id: Java steps from the ScenarioContext (getZoneId), feature
-  files as ${zoneId}.
+  Later steps of the same scenario read the same zone id from the ScenarioContext (getZoneId).
 
   @PRGBATR-1006
   Scenario: Set a unique zone id and read the same zone id in the next step
@@ -14,8 +13,8 @@ Feature: A zone id set in one step and read in the next steps
   @Sequential @PRGBATR-1007
   Scenario: A second zone id in the same scenario replaces the first
     Given a unique zone id is set
-    And I save the zone id as "firstZone"
+    And I save the zone id
     And a unique zone id is set
     When I read the zone id
     Then Verify zone id read is the one that was set
-    And Verify zone id is not "${firstZone}"
+    And Verify zone id is not the saved one

@@ -3,7 +3,6 @@ package com.agenticqa.steps;
 import lombok.extern.slf4j.Slf4j;
 import com.agenticqa.Config;
 import com.agenticqa.context.ScenarioContext;
-import com.agenticqa.core.Variables;
 import com.agenticqa.mq.MqMessage;
 import com.agenticqa.mq.MqUtil;
 import io.cucumber.java.After;
@@ -28,17 +27,12 @@ import static org.testng.Assert.fail;
  */
 @Slf4j
 public class MqSteps {
-    /** Scenario variable that holds the JMSMessageID of the last sent message. */
-    static final String SENT_ID = "mqMessageId";
-
     private final ScenarioContext context;
-    private final Variables vars;
     private MqUtil mq;
 
-    /** Pico injects the scenario's context and variables. */
-    public MqSteps(ScenarioContext context, Variables vars) {
+    /** Pico injects the scenario's context. */
+    public MqSteps(ScenarioContext context) {
         this.context = context;
-        this.vars = vars;
     }
 
     /** Skips {@code @mq} scenarios when no broker is configured (mq.enabled=false). */
@@ -67,26 +61,26 @@ public class MqSteps {
         log.info("Removed {} message(s) from {}", removed, queueName(queue));
     }
 
-    /** Sends a text message (a doc string, ${variables} filled in). */
+    /** Sends a text message (a doc string). */
     @When("I send to the MQ queue {string}:")
     public void send(String queue, String body) {
-        remember(mq().send(queueName(queue), vars.resolve(body)));
+        remember(mq().send(queueName(queue), body));
     }
 
     /** Same as {@link #send} with a JMSCorrelationID: {@code When I send to the MQ queue "IN.QUEUE" with correlation id "C-1":}. */
     @When("I send to the MQ queue {string} with correlation id {string}:")
     public void sendWithCorrelationId(String queue, String correlationId, String body) {
-        remember(mq().send(queueName(queue), vars.resolve(body), Map.of(), vars.resolve(correlationId)));
+        remember(mq().send(queueName(queue), body, Map.of(), correlationId));
     }
 
     /** Sends a message with properties (usable in selectors); the "body" row is the body. */
     @When("I send to the MQ queue {string} with properties")
     public void sendWithProperties(String queue, Map<String, String> rows) {
-        String body = vars.resolve(rows.getOrDefault("body", ""));
+        String body = rows.getOrDefault("body", "");
         Map<String, String> props = new java.util.LinkedHashMap<>();
         rows.forEach((k, v) -> {
             if (!k.equals("body")) {
-                props.put(k, vars.resolve(v));
+                props.put(k, v);
             }
         });
         remember(mq().send(queueName(queue), body, props));
@@ -102,13 +96,12 @@ public class MqSteps {
 
     /** Waits for a message containing the text, without removing it, and stores it. */
     @Then("Verify MQ queue {string} has a message containing {string} within {int} seconds")
-    public void waitForContaining(String queue, String part, int seconds) {
-        String text = vars.resolve(part);
+    public void waitForContaining(String queue, String text, int seconds) {
         found(mq().waitForMessage(queueName(queue), m -> m.contains(text), seconds * 1000L).orElse(null),
                 "message containing '" + text + "' on " + queueName(queue));
     }
 
-    /** {@code Then the MQ queue "out" has 3 messages}: counts without removing. */
+    /** {@code Then Verify MQ queue "out" has 3 messages}: counts without removing. */
     @Then("Verify MQ queue {string} has {int} message(s)")
     public void count(String queue, int expected) {
         assertEquals(mq().count(queueName(queue)), expected, "messages on " + queueName(queue));
@@ -125,22 +118,19 @@ public class MqSteps {
     /** Reads (consumes) one message matching a JMS selector, for example "orderId = '42'". */
     @When("I read the MQ message matching {string} from the MQ queue {string} within {int} seconds")
     public void readMatching(String selector, String queue, int seconds) {
-        String sel = vars.resolve(selector);
-        found(mq().readOne(queueName(queue), sel, seconds * 1000L).orElse(null), "message [" + sel + "] on " + queueName(queue));
+        found(mq().readOne(queueName(queue), selector, seconds * 1000L).orElse(null), "message [" + selector + "] on " + queueName(queue));
     }
 
-    /** {@code When I read the MQ message with correlation id "${mqMessageId}" from the MQ queue "out" within 10 seconds}. */
+    /** {@code When I read the MQ message with correlation id "CORR-7" from the MQ queue "out" within 10 seconds}. */
     @When("I read the MQ message with correlation id {string} from the MQ queue {string} within {int} seconds")
     public void readByCorrelationId(String correlationId, String queue, int seconds) {
-        String id = vars.resolve(correlationId);
-        found(mq().readByCorrelationId(queueName(queue), id, seconds * 1000L).orElse(null),
-                "message with correlation id " + id + " on " + queueName(queue));
+        found(mq().readByCorrelationId(queueName(queue), correlationId, seconds * 1000L).orElse(null),
+                "message with correlation id " + correlationId + " on " + queueName(queue));
     }
 
     /** Reads (consumes) the first message whose body contains the text; others stay on the queue. */
     @When("I read the MQ message containing {string} from the MQ queue {string} within {int} seconds")
-    public void readContaining(String part, String queue, int seconds) {
-        String text = vars.resolve(part);
+    public void readContaining(String text, String queue, int seconds) {
         String q = queueName(queue);
         MqMessage match = mq().waitForMessage(q, m -> m.contains(text), seconds * 1000L).orElse(null);
         found(match == null ? null : mq().readByMessageId(q, match.messageId(), 2000).orElse(null),
@@ -151,30 +141,28 @@ public class MqSteps {
 
     /** {@code Then Verify MQ message contains "42"}: checks the body of the last message. */
     @Then("Verify MQ message contains {string}")
-    public void messageContains(String part) {
-        String text = vars.resolve(part);
+    public void messageContains(String text) {
         MqMessage m = context.getMqMessage();
         assertTrue(m.contains(text), "MQ message does not contain '" + text + "': " + m.text());
     }
 
-    /** {@code Then the MQ message property "orderId" is "42"}. */
+    /** {@code Then Verify MQ message property "orderId" is "42"}. */
     @Then("Verify MQ message property {string} is {string}")
     public void messageProperty(String name, String expected) {
         Object value = context.getMqMessage().property(name);
         assertNotNull(value, "MQ message has no property " + name);
-        assertEquals(String.valueOf(value), vars.resolve(expected), "MQ message property " + name);
+        assertEquals(String.valueOf(value), expected, "MQ message property " + name);
     }
 
-    /** {@code Then 3 MQ messages were returned}: size of the last read/browse list. */
+    /** {@code Then Verify 3 MQ messages were returned}: size of the last read/browse list. */
     @Then("Verify {int} MQ message(s) was/were returned")
     public void listSize(int expected) {
         assertEquals(context.getMqMessages().size(), expected, "MQ messages returned");
     }
 
-    /** {@code Then one of the MQ messages contains "42"}: searches the last read/browse list. */
+    /** {@code Then Verify one of the MQ messages contains "42"}: searches the last read/browse list. */
     @Then("Verify one of the MQ messages contains {string}")
-    public void anyContains(String part) {
-        String text = vars.resolve(part);
+    public void anyContains(String text) {
         Predicate<MqMessage> match = m -> m.contains(text);
         assertTrue(context.getMqMessages().stream().anyMatch(match), "No MQ message contains '" + text + "'");
     }
@@ -189,12 +177,11 @@ public class MqSteps {
     }
 
     private String queueName(String queue) {
-        String q = vars.resolve(queue);
-        return q.equalsIgnoreCase("out") ? mq().outQueue() : q;
+        return queue.equalsIgnoreCase("out") ? mq().outQueue() : queue;
     }
 
     private void remember(String messageId) {
-        vars.put(SENT_ID, messageId);
+        log.info("MQ message sent: {}", messageId);
     }
 
     private void keep(List<MqMessage> messages) {

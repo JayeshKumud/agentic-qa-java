@@ -65,7 +65,7 @@ agentic-qa-java/
 └── src/
     ├── main/java/com/agenticqa/
     │   ├── Config.java                  loads the properties, static getters
-    │   ├── core/                        TestSession, BrowserPool, Variables, UniqueData
+    │   ├── core/                        TestSession, BrowserPool, UniqueData
     │   ├── api/                         Api (marker interface), ApiFactory
     │   ├── pages/                       PageComponent, PageComponentFactory, Pages, Window
     │   │   ├── femodule/                HomePage, PricePage, UniquePage, LoginPage
@@ -83,7 +83,7 @@ agentic-qa-java/
     │   ├── context/ScenarioContext.java    the data the steps of a scenario share
     │   ├── steps/                       step definitions and cleanup
     │   ├── reporting/                   RunSummaryPlugin (run summary), ReportSetupPlugin (Allure/Extent)
-    │   └── core/, api/, ui/, pages/,    unit tests (ApiFactory, Variables, TestSession, LocatorRepository,
+    │   └── core/, api/, ui/, pages/,    unit tests (ApiFactory, TestSession, LocatorRepository,
     │       healing/                     Config, HealingScorer, grids, windows)
     └── test/resources/                  features/, allure.properties, extent.properties
                                          common.properties: shared (browser, waits, execution, cleanup, healing, retry)

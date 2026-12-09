@@ -91,8 +91,7 @@ message on the out queue. Point `MQ_OUT_QUEUE` at a test queue before you run th
 
 ## Steps
 
-**Queue names:** write `"out"` for the out queue (`mq.outQueue`); any other name is used as written. Queue names,
-bodies, selectors and expected texts can use scenario variables such as `${zoneId}`.
+**Queue names:** write `"out"` for the out queue (`mq.outQueue`); any other name is used as written.
 
 ### Setup and send
 
@@ -106,7 +105,7 @@ bodies, selectors and expected texts can use scenario variables such as `${zoneI
 ```gherkin
 When I send to the MQ queue "IN.QUEUE":
   """
-  {"itemId": "${itemId}", "zone": "${zoneId}"}
+  {"itemId": "42", "zone": "7"}
   """
 When I send to the MQ queue "IN.QUEUE" with properties
   | itemId   | 42                |
@@ -114,9 +113,8 @@ When I send to the MQ queue "IN.QUEUE" with properties
   | body      | {"itemId": "42"} |
 ```
 
-Each send stores the `JMSMessageID` of the message in the scenario variable `${mqMessageId}`. Systems that reply
-with the request's id as the correlation id can then be read with
-`When I read the MQ message with correlation id "${mqMessageId}" from the MQ queue "out" within 10 seconds`.
+Each send logs the `JMSMessageID` of the message. A reply that carries a correlation id you sent is read with
+`When I read the MQ message with correlation id "C-1" from the MQ queue "out" within 10 seconds`.
 
 ### Browse (messages stay on the queue)
 

@@ -41,7 +41,7 @@ flowchart TB
     subgraph Core["Framework (src/main/java)"]
         S["TestSession<br/>per-scenario state"]
         BP["BrowserPool<br/>one browser per thread"]
-        V["Variables · UniqueData"]
+        V["UniqueData"]
         AF["ApiFactory · Api"]
         subgraph UI["ui"]
             PO["CustomersPage"]
@@ -86,7 +86,7 @@ flowchart TB
 | Cleanup | `ServiceCleanup` | Delete what the scenario created, newest first, in `@After` |
 | Session | `core.TestSession` | Lazily starts Playwright, holds the page, healer, page objects and grid choices |
 | Scenario data | `context.ScenarioContext` | The data API and GUI steps share: one field per value, with a getter and a setter ([scenario-context.md](scenario-context.md)) |
-| Data helpers | `core.Variables`, `UniqueData` | `${var}` and `{unique}` substitution, unique test data |
+| Data helpers | `UniqueData` | unique test data |
 | API | `api.ApiFactory`, `apis.*` | `ApiFactory` creates each API class once; API classes call their service with REST Assured |
 | Pages | `pages.*` | Page objects, one folder per app module (`femodule`, `sample`), and `shared` for what every page uses (`CommonActions`, `SharedElements`, `WindowNavigator`) |
 | UI | `ui.*` | Grid helpers (`GridLibrary`, `GridActions`, `SortOrder`), `PageElements`, `LocatorRepository`, `BrowserWindow` |

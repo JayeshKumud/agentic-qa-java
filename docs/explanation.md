@@ -77,7 +77,7 @@ Cucumber scans those packages for classes that have step or hook annotations (`@
 | `ServiceCleanup`       | `@After(order = 2)`      |
 
 When a class is registered, Cucumber also looks at its constructor parameters and registers those types as well,
-and then their parameter types, and so on. That is how `TestSession` and `Variables` become known to
+and then their parameter types, and so on. That is how `TestSession` becomes known to
 PicoContainer even though they are not glue classes. `ScenarioContext` is registered the same way: step classes
 and `TestInitializeHooks` ask for it in their constructors.
 
@@ -230,7 +230,7 @@ Then Verify results show only that customer with status "active"      # Customer
 
 The first step creates the customer through the API. The next steps, in another class, need to know which customer
 was created. PicoContainer gives both classes **the same objects** for the scenario, so whatever one class stores,
-the other can read. The framework has three ways to share data.
+the other can read. The framework has two ways to share data.
 
 ### 1. `ScenarioContext` (between step classes)
 
@@ -258,25 +258,7 @@ public void searchForCustomer() {
 Both classes receive the same `ScenarioContext` in their constructors, so what one sets the other reads. A getter
 returns null when no step set the value. See [scenario-context.md](scenario-context.md).
 
-### 2. `Variables`: named values used in feature files
-
-`Variables` (`src/main/java/com/agenticqa/core/Variables.java`) holds string values that the **feature file**
-refers to as `${name}`. For example, `zone_id.feature`:
-
-```gherkin
-And I save the zone id as "firstZone"
-...
-And Verify zone id is not "${firstZone}"
-```
-
-The first step saves a value under `firstZone`. Later steps write `${firstZone}` and it is replaced with the value.
-The same object also replaces `{unique}` with one random token per scenario, so test data never collides between
-parallel scenarios.
-
-Use `Variables` when the **feature file author** decides what is saved and where it is used. Use
-`ScenarioContext` when **Java code** passes an object to other steps.
-
-### 3. Shared helper objects
+### 2. Shared helper objects
 
 Any class that a step constructor asks for is shared in the same way. For example, `CustomerApiSteps` and
 `CustomerUiSteps` both receive the same `ServiceCleanup`. Each one registers a delete when it creates a
@@ -293,8 +275,7 @@ class needs belongs in one of the shared objects above.
 
 - **Don't use `static` fields** to pass data between steps. Static fields are shared by every scenario, including
   parallel ones, so scenarios overwrite each other's data and leftover values leak into the next scenario.
-- **Don't create these objects with `new`.** A `new ScenarioContext(...)` or `new Variables()` is a separate, empty
-  object. Always receive them through the constructor so you get the scenario's shared one.
+- **Don't create these objects with `new`.** A `new ScenarioContext(...)` is a separate, empty object. Always receive them through the constructor so you get the scenario's shared one.
 
 ### Adding a new shared value
 
