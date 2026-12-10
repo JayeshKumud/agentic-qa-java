@@ -5,6 +5,7 @@ import org.testng.annotations.Test;
 
 import java.util.concurrent.CompletableFuture;
 
+import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
@@ -43,6 +44,15 @@ public class TestSessionThreadTest {
             }
         }).join();
         assertTrue(failedElsewhere, "a session is bound to its own thread only");
+    }
+
+    @Test
+    public void isBrowserTestOnlyWithABoundSessionThatOpenedAPage() {
+        assertFalse(TestSession.isBrowserTest(), "no scenario on this thread: false, not an exception");
+        session = new TestSession();
+        session.bindToCurrentThread();
+        assertFalse(TestSession.isBrowserTest(), "API-only so far: no page was opened");
+        assertFalse(session.hasPage(), "isBrowserTest must not open a page");
     }
 
     @Test

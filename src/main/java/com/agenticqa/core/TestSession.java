@@ -104,6 +104,15 @@ public class TestSession {
         return session;
     }
 
+    /**
+     * True if a scenario runs on this thread and has opened a browser page; false for API-only scenarios and outside
+     * a scenario. Never opens a page.
+     */
+    public static boolean isBrowserTest() {
+        TestSession session = CURRENT.get();
+        return session != null && session.hasPage();
+    }
+
     /** The browser page of the scenario on this thread, opened on first use. */
     public static Page currentPage() {
         return current().page();
