@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A back unique transit: each base name the scenario stored ({@link ScenarioContext#putBaseUnique}) becomes its
+ * A back unique transit: each base name the scenario stored ({@link ScenarioContext#baseUnique}) becomes its
  * registration id, other values stay as written; works anywhere on the scenario's thread.
  */
 @Slf4j
@@ -29,7 +29,7 @@ public class BackUniqueTransit {
         this.uniqueRegIds = new ArrayList<>();
 
         if (uniqueIds != null && !uniqueIds.isBlank()) {
-            Map<String, Unique> baseUniques = ScenarioContext.current().getBaseUnique();
+            Map<String, Unique> baseUniques = ScenarioContext.baseUnique.get();
             if (baseUniques.isEmpty()) {
                 log.info("No dynamic unique found");
             }

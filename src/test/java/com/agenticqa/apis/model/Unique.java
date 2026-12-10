@@ -3,7 +3,7 @@ package com.agenticqa.apis.model;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-/** A unique created in a scenario, stored by base name ({@code ScenarioContext.putBaseUnique}) for later steps. */
+/** A unique created in a scenario, stored by base name ({@code ScenarioContext.baseUnique}) for later steps. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class Unique {

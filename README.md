@@ -248,25 +248,23 @@ PicoContainer creates one instance per scenario:
 
 ```java
 public class ItemSteps {
-    private final ScenarioContext context;
     private final ServiceCleanup cleanup;
 
-    public ItemSteps(ScenarioContext context, ServiceCleanup cleanup) {
-        this.context = context;
+    public ItemSteps(ServiceCleanup cleanup) {
         this.cleanup = cleanup;
     }
 
     @When("I add an item")
     public void addItem() {
         Item item = ApiFactory.getApi(ItemApi.class).postItem(new Item(...)).as(Item.class);
-        context.setItem(item);                                                 // later GUI or API steps read it
+        ScenarioContext.item.set(item);                                        // later GUI or API steps read it
         cleanup.add("item " + item.getId(), () -> ApiFactory.getApi(ItemApi.class).deleteItem(item.getId()));
     }
 }
 ```
 
-To share data between step classes, add a field with a getter and a setter to `ScenarioContext` (`setItem` above)
-and ask for it in the step class's constructor; see [docs/scenario-context.md](docs/scenario-context.md). Register
+To share data between step classes, add a `public static final ThreadLocal` field to `ScenarioContext` (`item`
+above) and a `remove()` line for it in `ScenarioContext.clearAll()`; see [docs/scenario-context.md](docs/scenario-context.md). Register
 anything the scenario creates for cleanup.
 
 ### 5. A new environment
@@ -296,8 +294,8 @@ To add a suite, add its tag to `matrix.suite`.
 | [docs/architecture.md](docs/architecture.md) | Layers, components, the scenario lifecycle and the workflow from start to finish |
 | [docs/running-tests.md](docs/running-tests.md) | common.properties and environment files, wait times, @Parallel / @Sequential, cleanup before a run, retries, re-running failed scenarios |
 | [docs/api.md](docs/api.md) | API classes, ApiFactory, models, sharing data with GUI steps, cleanup |
-| [docs/scenario-context.md](docs/scenario-context.md) | Sharing data between steps with `ScenarioContext`: its values, adding one, `ScenarioContext.current()` for helpers, how it differs from `TestSession` |
-| [docs/mq.md](docs/mq.md) | ActiveMQ steps and `MqUtil`: settings, browse vs read, send/read/check steps, selectors, `context.getMqMessage()` |
+| [docs/scenario-context.md](docs/scenario-context.md) | Sharing data between steps with `ScenarioContext`: its static `ThreadLocal` values, adding one, `clearAll()`, how it differs from `TestSession` |
+| [docs/mq.md](docs/mq.md) | ActiveMQ steps and `MqUtil`: settings, browse vs read, send/read/check steps, selectors, `ScenarioContext.mqMessage` |
 | [docs/multiple-grids.md](docs/multiple-grids.md) | Several grids on one page: `I use the grid with column "..."`, `I use the grid in "..."`, `grid("column")`, `gridIn("container")`, `root()`, how long a choice lasts, errors, limits |
 | [docs/grid-checks.md](docs/grid-checks.md) | Grid header checks: columns shown and resized, header filters ((Select All), search, tree lists), sorting by number, date, time, text or natural order |
 | [docs/windows.md](docs/windows.md) | Windows: `current`, `switchToWindow`, `open`, `switchTo`, `window`, `makeCurrent`, `GenericPage` |

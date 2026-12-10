@@ -2,7 +2,6 @@ package com.agenticqa.helpers;
 
 import com.agenticqa.apis.model.Unique;
 import com.agenticqa.runner.ScenarioContext;
-import com.agenticqa.core.TestSession;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.Test;
 
@@ -15,25 +14,19 @@ import java.util.concurrent.Future;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.expectThrows;
 
 /** BackUniqueTransit and the context's base uniques, without a browser or a service. */
 public class BackUniqueTransitTest {
 
-    private TestSession session;
-
     @AfterMethod(alwaysRun = true)
-    public void closeSession() {
-        if (session != null) session.close(false);
+    public void clearContext() {
+        ScenarioContext.clearAll();   // what TestInitializeHooks.clearScenarioContext does
     }
 
     @Test
     public void replacesStoredBaseNamesTrimmedAndKeepsOtherValues() {
-        session = new TestSession();
-        session.bindToCurrentThread();
-        ScenarioContext context = new ScenarioContext(session);   // what PicoContainer does per scenario
-        context.putBaseUnique("U1", new Unique("REG-1001"));
-        context.putBaseUnique("U2", new Unique("REG-1002"));
+        ScenarioContext.baseUnique.get().put("U1", new Unique("REG-1001"));
+        ScenarioContext.baseUnique.get().put("U2", new Unique("REG-1002"));
 
         BackUniqueTransit transit = new BackUniqueTransit("10:00", "U1, U2 ,REG-77,");
         assertEquals(transit.getUniqueRegIds(), List.of("REG-1001", "REG-1002", "REG-77"));
@@ -42,38 +35,19 @@ public class BackUniqueTransitTest {
 
     @Test
     public void emptyOrMissingUniqueIdsGiveNoIds() {
-        session = new TestSession();
-        session.bindToCurrentThread();
-        new ScenarioContext(session);
         assertTrue(new BackUniqueTransit("10:00", "").getUniqueRegIds().isEmpty());
         assertTrue(new BackUniqueTransit("10:00", null).getUniqueRegIds().isEmpty());
     }
 
     @Test
-    public void baseUniquesKeepOrderReplaceAndRejectNull() {
-        session = new TestSession();
-        ScenarioContext context = new ScenarioContext(session);
-        assertTrue(context.getBaseUnique().isEmpty());
-        expectThrows(NullPointerException.class, () -> context.putBaseUnique("U1", null));
-        expectThrows(NullPointerException.class, () -> context.putBaseUnique(null, new Unique("R")));
-
-        context.putBaseUnique("B", new Unique("REG-B"));
-        context.putBaseUnique("A", new Unique("REG-A"));
-        context.putBaseUnique("B", new Unique("REG-B2"));    // replaces, keeps its position
-        Map<String, Unique> map = context.getBaseUnique();
+    public void baseUniquesKeepOrderAndReplace() {
+        Map<String, Unique> map = ScenarioContext.baseUnique.get();
+        assertTrue(map.isEmpty());
+        map.put("B", new Unique("REG-B"));
+        map.put("A", new Unique("REG-A"));
+        map.put("B", new Unique("REG-B2"));    // replaces, keeps its position
         assertEquals(List.copyOf(map.keySet()), List.of("B", "A"));
         assertEquals(map.get("B").getUniqRegId(), "REG-B2");
-    }
-
-    @Test
-    public void currentFindsTheContextOfTheRunningScenarioOnly() {
-        session = new TestSession();
-        session.bindToCurrentThread();
-        expectThrows(IllegalStateException.class, ScenarioContext::current);   // none created yet
-        ScenarioContext context = new ScenarioContext(session);
-        assertTrue(ScenarioContext.current() == context);
-        session.close(false);
-        expectThrows(IllegalStateException.class, ScenarioContext::current);   // the scenario ended
     }
 
     @Test
@@ -85,14 +59,12 @@ public class BackUniqueTransitTest {
             for (int i = 0; i < scenarios; i++) {
                 int n = i;
                 results.add(pool.submit(() -> {
-                    TestSession own = new TestSession();             // what PicoContainer does per scenario
-                    own.bindToCurrentThread();                       // what TestInitializeHooks.bindSession does
                     try {
-                        new ScenarioContext(own).putBaseUnique("U1", new Unique("REG-" + n));   // same name, own value
+                        ScenarioContext.baseUnique.get().put("U1", new Unique("REG-" + n));   // same name, own value
                         Thread.sleep(5);                             // let the scenarios overlap
                         return new BackUniqueTransit("10:00", "U1").getUniqueRegIds();
                     } finally {
-                        own.close(false);                            // what TestInitializeHooks.closeBrowser does
+                        ScenarioContext.clearAll();                  // what the @After hook does
                     }
                 }));
             }
@@ -109,30 +81,13 @@ public class BackUniqueTransitTest {
         ExecutorService oneThread = Executors.newSingleThreadExecutor();
         try {
             oneThread.submit(() -> {
-                TestSession first = new TestSession();
-                first.bindToCurrentThread();
-                new ScenarioContext(first).putBaseUnique("U1", new Unique("REG-FIRST"));
-                first.close(false);
-                return null;
+                ScenarioContext.baseUnique.get().put("U1", new Unique("REG-FIRST"));
+                ScenarioContext.clearAll();
             }).get();
-            List<String> second = oneThread.submit(() -> {
-                TestSession next = new TestSession();
-                next.bindToCurrentThread();
-                new ScenarioContext(next);
-                try {
-                    return new BackUniqueTransit("10:00", "U1").getUniqueRegIds();
-                } finally {
-                    next.close(false);
-                }
-            }).get();
+            List<String> second = oneThread.submit(() -> new BackUniqueTransit("10:00", "U1").getUniqueRegIds()).get();
             assertEquals(second, List.of("U1"), "the next scenario on the same thread starts empty");
         } finally {
             oneThread.shutdownNow();
         }
-    }
-
-    @Test
-    public void needsARunningScenario() {
-        expectThrows(IllegalStateException.class, () -> new BackUniqueTransit("10:00", "U1"));
     }
 }

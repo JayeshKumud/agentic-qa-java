@@ -9,7 +9,7 @@ public class TestDataSteps {
 
     private final TestDataSetup testData;
 
-    /** @param testData created by PicoContainer with this scenario's context */
+    /** @param testData created by PicoContainer */
     public TestDataSteps(TestDataSetup testData) {
         this.testData = testData;
     }

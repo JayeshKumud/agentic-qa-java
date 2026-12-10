@@ -15,18 +15,12 @@ import static org.testng.Assert.assertEquals;
 /** Unique steps: store a unique by base name, then build a {@link BackUniqueTransit}, which swaps names for ids. */
 @Slf4j
 public class UniqueSteps {
-    private final ScenarioContext context;
     private BackUniqueTransit transit;
-
-    /** Pico injects the scenario's context. */
-    public UniqueSteps(ScenarioContext context) {
-        this.context = context;
-    }
 
     /** Stores a unique under its base name. */
     @Given("the unique {string} has registration id {string}")
     public void storeUnique(String baseUnique, String uniqRegId) {
-        context.putBaseUnique(baseUnique, new Unique(uniqRegId));
+        ScenarioContext.baseUnique.get().put(baseUnique, new Unique(uniqRegId));
         log.info("Stored unique {} with registration id {}", baseUnique, uniqRegId);
     }
 

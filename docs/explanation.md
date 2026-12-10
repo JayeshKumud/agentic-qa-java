@@ -229,20 +229,19 @@ Then Verify results show only that customer with status "active"      # Customer
 ```
 
 The first step creates the customer through the API. The next steps, in another class, need to know which customer
-was created. PicoContainer gives both classes **the same objects** for the scenario, so whatever one class stores,
-the other can read. The framework has two ways to share data.
+was created. The framework has two ways to share data.
 
 ### 1. `ScenarioContext` (between step classes)
 
-`src/test/java/com/agenticqa/runner/ScenarioContext.java` has one field per shared value, with a getter and a
-setter. One step stores a value (`CustomerApiSteps`):
+`src/test/java/com/agenticqa/runner/ScenarioContext.java` has one `public static final ThreadLocal` per shared
+value. One step stores a value (`CustomerApiSteps`):
 
 ```java
 @Given("a customer named {string} exists")
 public void createCustomer(String name) {
     ...
-    context.setLastResponse(response);
-    context.setCustomer(customer);
+    ScenarioContext.lastResponse.set(response);
+    ScenarioContext.customer.set(customer);
 }
 ```
 
@@ -251,16 +250,17 @@ A later step in another class reads it (`CustomerUiSteps`):
 ```java
 @When("I search the customers page for that customer")
 public void searchForCustomer() {
-    pages.customers().open().search(context.getCustomer().getName());
+    pages.customers().open().search(ScenarioContext.customer.get().getName());
 }
 ```
 
-Both classes receive the same `ScenarioContext` in their constructors, so what one sets the other reads. A getter
-returns null when no step set the value. See [scenario-context.md](scenario-context.md).
+Both run on the scenario's thread, so what one sets the other reads; parallel scenarios run on other threads and
+have their own values. `ScenarioContext.clearAll()` empties them after each scenario. A value is null when no step
+set it. See [scenario-context.md](scenario-context.md).
 
 ### 2. Shared helper objects
 
-Any class that a step constructor asks for is shared in the same way. For example, `CustomerApiSteps` and
+Any class that a step constructor asks for is shared by PicoContainer: one instance per scenario. For example, `CustomerApiSteps` and
 `CustomerUiSteps` both receive the same `ServiceCleanup`. Each one registers a delete when it creates a
 customer, `cleanup.add("customer " + id, () -> ApiFactory.getApi(CustomerApi.class).deleteCustomer(id))`, and the
 single `@After` hook in `ServiceCleanup` runs all of them at the end of the scenario.
@@ -273,16 +273,17 @@ class needs belongs in one of the shared objects above.
 
 ### What not to do
 
-- **Don't use `static` fields** to pass data between steps. Static fields are shared by every scenario, including
-  parallel ones, so scenarios overwrite each other's data and leftover values leak into the next scenario.
-- **Don't create these objects with `new`.** A `new ScenarioContext(...)` is a separate, empty object. Always receive them through the constructor so you get the scenario's shared one.
+- **Don't use plain `static` fields** (without `ThreadLocal`) to pass data between steps. They are shared by every
+  scenario, including parallel ones, so scenarios overwrite each other's data.
+- **Don't create helper objects with `new`.** A `new ServiceCleanup()` is a separate, empty object. Receive it
+  through the constructor so you get the scenario's shared one.
 
 ### Adding a new shared value
 
-1. Add a private field with a getter and a setter to `ScenarioContext`, for example `private String itemId;` with
-   `getItemId()` and `setItemId(String)`.
-2. Make sure each step class that needs it takes `ScenarioContext` in its constructor.
-3. Store it with `context.setItemId(id)` and read it with `context.getItemId()`.
+1. Add a field to `ScenarioContext`, for example
+   `public static final ThreadLocal<String> itemId = new ThreadLocal<>();`.
+2. Add `itemId.remove();` to `ScenarioContext.clearAll()`.
+3. Store it with `ScenarioContext.itemId.set(id)` and read it with `ScenarioContext.itemId.get()`.
 
 ---
 
@@ -371,20 +372,20 @@ Page page = TestSession.currentPage();          // its browser page, opened on f
 HomePage home = PageComponentFactory.get(HomePage.class);
 ```
 
-There is exactly **one** ThreadLocal, the pointer to the session. Per-scenario data is not kept in separate
-static ThreadLocals; it lives in the session, so it is dropped with the session and nothing has to be cleared.
+The session itself is reached through one ThreadLocal, the pointer to the session. Framework state lives in the
+session, so it is dropped with the session and nothing has to be cleared.
 `TestSession.close` (called by `TestInitializeHooks.closeBrowser`, pass or fail) removes the pointer.
 
-The data steps share is not in the session but in `ScenarioContext`; static code reaches it the same way:
+`TestSession.current()` fails with a clear message outside a scenario, before `TestInitializeHooks.bindSession`, and
+on another thread (`CompletableFuture`, parallel streams): a session belongs to the thread that runs its scenario.
+
+The data steps share is not in the session but in `ScenarioContext`'s static `ThreadLocal` fields, emptied after each
+scenario by `ScenarioContext.clearAll()`:
 
 ```java
-ScenarioContext context = ScenarioContext.current();   // the running scenario's data
-context.addCreatedUnique(unique);
-List<Unique> created = context.getCreatedUnique();
+ScenarioContext.createdUnique.get().add(unique);
+List<Unique> created = ScenarioContext.createdUnique.get();
 ```
-
-`current()` fails with a clear message outside a scenario, before `TestInitializeHooks.bindSession`, and on another thread
-(`CompletableFuture`, parallel streams): a session belongs to the thread that runs its scenario.
 
 ## API classes in the existing framework's style (`Api`, `ApiFactory`)
 

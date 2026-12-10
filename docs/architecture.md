@@ -156,8 +156,8 @@ classDiagram
   when the scenario fails; passed scenarios' videos are deleted. `ui.ignoreHttpsErrors` and `ui.maximize` are
   context options too, so every page of the scenario gets them.
 - **Shared data is not here:** step classes share values such as "the current customer" through
-  `ScenarioContext`, also one per scenario, which registers itself here (`keep`) so `ScenarioContext.current()`
-  finds it from static code.
+  `ScenarioContext`'s static `ThreadLocal` fields, one value per scenario thread, emptied after each scenario by
+  `ScenarioContext.clearAll()`.
 
 ### API access
 

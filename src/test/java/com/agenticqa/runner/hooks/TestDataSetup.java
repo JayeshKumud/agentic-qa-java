@@ -10,16 +10,10 @@ import java.nio.file.Paths;
 import java.util.Map;
 
 /**
- * PLACEHOLDER for the company TestDataSetup, created before every scenario with its context; paste the real code here.
+ * PLACEHOLDER for the company TestDataSetup, created before every scenario; paste the real code here. Stores into
+ * {@link ScenarioContext}'s static fields.
  */
 public class TestDataSetup {
-
-    private final ScenarioContext context;
-
-    /** @param context the scenario's shared data, from TestInitializeHooks or PicoContainer */
-    public TestDataSetup(ScenarioContext context) {
-        this.context = context;
-    }
 
     /**
      * Sets baseDataPath / scenarioPath from the table's BaseData / Scenario rows (under testdata.dir), each only if
@@ -30,10 +24,10 @@ public class TestDataSetup {
         String testDataDir = Config.getTestDataDir();
 
         if (data.containsKey("BaseData")) {
-            context.setBaseDataPath(testDataDir + data.get("BaseData"));
+            ScenarioContext.baseDataPath.set(testDataDir + data.get("BaseData"));
         }
         if (data.containsKey("Scenario")) {
-            context.setScenarioPath(testDataDir + data.get("Scenario"));
+            ScenarioContext.scenarioPath.set(testDataDir + data.get("Scenario"));
         }
     }
 

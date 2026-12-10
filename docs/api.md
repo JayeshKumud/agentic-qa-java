@@ -70,14 +70,13 @@ gets its own model classes next to it in `apis/model/`.
 
 ## Sharing data between API and GUI steps
 
-Every step class gets the scenario's `TestSession` (from PicoContainer, or `TestSession.current()`), and they all
-store and read through [`ScenarioContext`](scenario-context.md):
+API and GUI steps store and read the shared values through [`ScenarioContext`](scenario-context.md):
 
-| Key | Type | Written by | Read by |
+| Field | Type | Written by | Read by |
 |---|---|---|---|
-| `getCustomer` / `setCustomer` | `Customer` | API steps (created or updated customer), GUI step "I add a customer ... through the form" (id read from the page) | API checks by id, GUI search and row comparison |
-| `getLastResponse` / `setLastResponse` | REST Assured `Response` | every API step | `Then Verify API responds with status {int}` |
-| `getNameTag` / `setNameTag` | `String` | `Given {int} customers share a unique name tag` | GUI search for the tag |
+| `customer` | `Customer` | API steps (created or updated customer), GUI step "I add a customer ... through the form" (id read from the page) | API checks by id, GUI search and row comparison |
+| `lastResponse` | REST Assured `Response` | every API step | `Then Verify API responds with status {int}` |
+| `nameTag` | `String` | `Given {int} customers share a unique name tag` | GUI search for the tag |
 
 ```gherkin
 When I add a customer named "Katherine Johnson" through the form     # GUI: stores the customer
@@ -109,5 +108,5 @@ hide the real result of the scenario.
 1. Add an API class in `apis/` like `CustomerApi`: `implements Api`, a no-argument constructor with
    `Config.getBaseUrl()`, one method per call that returns the `Response`.
 2. Add model classes in `apis/model/` for its bodies.
-3. Call it from steps with `ApiFactory.getApi(XxxApi.class)`, store results in `ScenarioContext` (`context.setXxx(value)`), and
+3. Call it from steps with `ApiFactory.getApi(XxxApi.class)`, store results in `ScenarioContext` (`ScenarioContext.xxx.set(value)`), and
    register what it creates with `cleanup.add(...)`.

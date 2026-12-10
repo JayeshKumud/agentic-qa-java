@@ -37,7 +37,7 @@ import java.util.stream.Collectors;
 /**
  * Before/after hooks of every scenario and step. @Before runs lowest order first (1 bindSession, 2 checkTags,
  * 3 setUpBaseData); @After runs highest first (7 evidence, 6 debug info, 5 video, 4 closeBrowser, 1 teardownData,
- * 0 clearCreatedUnits).
+ * 0 clearScenarioContext).
  */
 @Slf4j
 public class TestInitializeHooks {
@@ -49,17 +49,15 @@ public class TestInitializeHooks {
             Collections.synchronizedMap(new LinkedHashMap<>());
 
     private final TestSession session;
-    private final ScenarioContext context;
     private long featureStartTime;
     /** How many element lookups a failed step logs, newest first. */
     private static final int LOOKUPS_LOGGED = 5;
     /** True once the failed step's element lookups were logged; later steps are skipped, not failed. */
     private boolean lookupsLogged;
 
-    /** Pico injects these; context and windows are asked for so they exist (and register) from the first hook on. */
-    public TestInitializeHooks(TestSession session, ScenarioContext context, WindowNavigator windows) {
+    /** Pico injects these; windows is asked for so it exists (and registers) from the first hook on. */
+    public TestInitializeHooks(TestSession session, WindowNavigator windows) {
         this.session = session;
-        this.context = context;
     }
 
     /** Binds the session to this thread so {@code TestSession.current()} works, and starts the clock. Runs first. */
@@ -109,7 +107,7 @@ public class TestInitializeHooks {
     /** Prepares the base test data ({@link TestDataSetup}, placeholder). */
     @Before(order = 3)
     public void setUpBaseData() {
-        TestDataSetup testDataSetup = new TestDataSetup(context);
+        TestDataSetup testDataSetup = new TestDataSetup();
         // testDataSetup.tieBreak();
     }
 
@@ -218,9 +216,9 @@ public class TestInitializeHooks {
 
         boolean isTelephoneInstructionsScenario =
                 scenario.getSourceTagNames().contains("@TelephoneInstructions");
-        if (context.getZoneId() != null && !isTelephoneInstructionsScenario) {
+        if (ScenarioContext.zoneId.get() != null && !isTelephoneInstructionsScenario) {
             try {
-                long zoneId = context.getZoneId();
+                long zoneId = ScenarioContext.zoneId.get();
                 unitManagerApi.deleteZone(zoneId, true);
                 log.info("{} zone deleted successfully", zoneId);
                 try {
@@ -237,10 +235,10 @@ public class TestInitializeHooks {
         testResultUpdated(scenario, duration);
     }
 
-    /** Empties {@code ScenarioContext.createdUnits}, so the next scenario on this pooled thread starts empty. Runs last. */
+    /** Empties every {@link ScenarioContext} value, so the next scenario on this pooled thread starts empty. Runs last. */
     @After(order = 0)
-    public void clearCreatedUnits() {
-        ScenarioContext.createdUnits.remove();
+    public void clearScenarioContext() {
+        ScenarioContext.clearAll();
     }
 
     public void testResultUpdated(Scenario scenario, float duration) {

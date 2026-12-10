@@ -163,13 +163,13 @@ To find a message by text in its body, use the `containing` steps instead.
 
 The steps save what they find in the scenario's context (see [scenario-context.md](scenario-context.md)):
 
-| Key | Value |
+| Field | Value |
 |---|---|
-| `getMqMessage()` | the last message a step read or found (`MqMessage`) |
-| `getMqMessages()` | the list from the last "browse all" or "read all" step (`List<MqMessage>`) |
+| `ScenarioContext.mqMessage` | the last message a step read or found (`MqMessage`) |
+| `ScenarioContext.mqMessages` | the list from the last "browse all" or "read all" step (`List<MqMessage>`) |
 
 ```java
-MqMessage reply = context.getMqMessage();
+MqMessage reply = ScenarioContext.mqMessage.get();
 String itemId = (String) reply.property("itemId");
 String body = reply.text();            // TextMessage text, or a BytesMessage read as UTF-8
 ```

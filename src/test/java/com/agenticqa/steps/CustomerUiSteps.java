@@ -23,19 +23,17 @@ import static org.testng.Assert.assertTrue;
 
 /**
  * Customers page steps. Data is usually prepared through the API and checked in the browser; "the customer" is
- * shared with the API steps through {@link ScenarioContext#getCustomer()}.
+ * shared with the API steps through {@link ScenarioContext#customer}.
  */
 public class CustomerUiSteps {
 
     private final TestSession session;
-    private final ScenarioContext context;
     private final ServiceCleanup cleanup;
     private final Pages pages;
 
     /** Pico injects these; page objects are created on first use, so API-only scenarios never start a browser. */
-    public CustomerUiSteps(TestSession session, ScenarioContext context, ServiceCleanup cleanup, Pages pages) {
+    public CustomerUiSteps(TestSession session, ServiceCleanup cleanup, Pages pages) {
         this.session = session;
-        this.context = context;
         this.cleanup = cleanup;
         this.pages = pages;
     }
@@ -50,7 +48,7 @@ public class CustomerUiSteps {
                     .postCustomer(new Customer(name, UniqueData.emailFor(name))).as(Customer.class);
             CustomerApiSteps.deleteAfterScenario(cleanup, created.getId());
         }
-        context.setNameTag(tag);
+        ScenarioContext.nameTag.set(tag);
     }
 
     /** Adds a customer through the form, finds its id via search and remembers it as "the customer". */
@@ -64,19 +62,19 @@ public class CustomerUiSteps {
         assertEquals(found.size(), 1, "Expected exactly one row for " + unique);
         CustomerRow row = found.get(0);
         CustomerApiSteps.deleteAfterScenario(cleanup, row.id());
-        context.setCustomer(new Customer(row.id(), row.name(), row.email(), row.status()));
+        ScenarioContext.customer.set(new Customer(row.id(), row.name(), row.email(), row.status()));
     }
 
     /** Searches the page for the customer's name. */
     @When("I search the customers page for that customer")
     public void searchForCustomer() {
-        pages.customers().open().search(context.getCustomer().getName());
+        pages.customers().open().search(ScenarioContext.customer.get().getName());
     }
 
     /** Searches the page for the shared name tag. */
     @When("I search the customers page for that tag")
     public void searchForTag() {
-        pages.customers().open().search(context.getNameTag());
+        pages.customers().open().search(ScenarioContext.nameTag.get());
     }
 
     /** Searches for a name no customer has. */
@@ -100,7 +98,7 @@ public class CustomerUiSteps {
     /** Checks the results hold exactly the customer, every column correct. */
     @Then("Verify results show only that customer with status {string}")
     public void onlyThatCustomer(String status) {
-        Customer expected = context.getCustomer();
+        Customer expected = ScenarioContext.customer.get();
         assertThat(pages.customers().rows).hasCount(1);
         CustomerRow row = pages.customers().visibleRows().get(0);
         assertEquals(row.id(), expected.getId().longValue());

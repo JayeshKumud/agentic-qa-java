@@ -12,6 +12,7 @@ import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import org.testng.SkipException;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
@@ -27,13 +28,7 @@ import static org.testng.Assert.fail;
  */
 @Slf4j
 public class MqSteps {
-    private final ScenarioContext context;
     private MqUtil mq;
-
-    /** Pico injects the scenario's context. */
-    public MqSteps(ScenarioContext context) {
-        this.context = context;
-    }
 
     /** Skips {@code @mq} scenarios when no broker is configured (mq.enabled=false). */
     @Before(value = "@mq", order = 4)
@@ -142,14 +137,14 @@ public class MqSteps {
     /** {@code Then Verify MQ message contains "42"}: checks the body of the last message. */
     @Then("Verify MQ message contains {string}")
     public void messageContains(String text) {
-        MqMessage m = context.getMqMessage();
+        MqMessage m = ScenarioContext.mqMessage.get();
         assertTrue(m.contains(text), "MQ message does not contain '" + text + "': " + m.text());
     }
 
     /** {@code Then Verify MQ message property "orderId" is "42"}. */
     @Then("Verify MQ message property {string} is {string}")
     public void messageProperty(String name, String expected) {
-        Object value = context.getMqMessage().property(name);
+        Object value = ScenarioContext.mqMessage.get().property(name);
         assertNotNull(value, "MQ message has no property " + name);
         assertEquals(String.valueOf(value), expected, "MQ message property " + name);
     }
@@ -157,14 +152,14 @@ public class MqSteps {
     /** {@code Then Verify 3 MQ messages were returned}: size of the last read/browse list. */
     @Then("Verify {int} MQ message(s) was/were returned")
     public void listSize(int expected) {
-        assertEquals(context.getMqMessages().size(), expected, "MQ messages returned");
+        assertEquals(ScenarioContext.mqMessages.get().size(), expected, "MQ messages returned");
     }
 
     /** {@code Then Verify one of the MQ messages contains "42"}: searches the last read/browse list. */
     @Then("Verify one of the MQ messages contains {string}")
     public void anyContains(String text) {
         Predicate<MqMessage> match = m -> m.contains(text);
-        assertTrue(context.getMqMessages().stream().anyMatch(match), "No MQ message contains '" + text + "'");
+        assertTrue(ScenarioContext.mqMessages.get().stream().anyMatch(match), "No MQ message contains '" + text + "'");
     }
 
     // ------------------------------------------------------------------ helpers
@@ -185,7 +180,7 @@ public class MqSteps {
     }
 
     private void keep(List<MqMessage> messages) {
-        context.setMqMessages(messages);
+        ScenarioContext.mqMessages.set(new ArrayList<>(messages));
         messages.forEach(m -> log.info("MQ message {}: {}", m.messageId(), m.text()));
     }
 
@@ -193,7 +188,7 @@ public class MqSteps {
         if (message == null) {
             fail("No " + what);
         }
-        context.setMqMessage(message);
+        ScenarioContext.mqMessage.set(message);
         log.info("MQ message {}: {}", message.messageId(), message.text());
     }
 }

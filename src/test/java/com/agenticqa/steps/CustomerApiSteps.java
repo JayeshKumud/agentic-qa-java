@@ -23,12 +23,10 @@ import static org.testng.Assert.assertTrue;
  */
 @Slf4j
 public class CustomerApiSteps {
-    private final ScenarioContext context;
     private final ServiceCleanup cleanup;
 
-    /** Pico injects the scenario's context and cleanup. */
-    public CustomerApiSteps(ScenarioContext context, ServiceCleanup cleanup) {
-        this.context = context;
+    /** Pico injects the scenario's cleanup. */
+    public CustomerApiSteps(ServiceCleanup cleanup) {
         this.cleanup = cleanup;
     }
 
@@ -38,36 +36,36 @@ public class CustomerApiSteps {
     public void createCustomer(String name) {
         String unique = UniqueData.uniqueName(name);
         Response response = customerApi().postCustomer(new Customer(unique, UniqueData.emailFor(unique)));
-        context.setLastResponse(response);
+        ScenarioContext.lastResponse.set(response);
         Customer customer = response.as(Customer.class);
         deleteAfterScenario(cleanup, customer.getId());
-        context.setCustomer(customer);
+        ScenarioContext.customer.set(customer);
         log.info("Created {}", customer);
     }
 
     /** Changes the status of the customer. */
     @When("I change the customer status to {string}")
     public void changeStatus(String status) {
-        Customer current = context.getCustomer();
+        Customer current = ScenarioContext.customer.get();
         Customer changed = new Customer(null, current.getName(), current.getEmail(), status);
         Response response = customerApi().putCustomer(current.getId(), changed);
-        context.setLastResponse(response);
-        context.setCustomer(response.as(Customer.class));
+        ScenarioContext.lastResponse.set(response);
+        ScenarioContext.customer.set(response.as(Customer.class));
         log.info("Changed customer {} status to {}", current.getId(), status);
     }
 
     /** Deletes the customer. */
     @When("I delete the customer")
     public void deleteCustomer() {
-        Customer current = context.getCustomer();
-        context.setLastResponse(customerApi().deleteCustomer(current.getId()));
+        Customer current = ScenarioContext.customer.get();
+        ScenarioContext.lastResponse.set(customerApi().deleteCustomer(current.getId()));
         cleanup.cancel(cleanupKey(current.getId()));
     }
 
     /** Checks GET /customers/{id} returns the customer with this status. */
     @Then("Verify customer can be found by id with status {string}")
     public void findById(String status) {
-        Customer expected = context.getCustomer();
+        Customer expected = ScenarioContext.customer.get();
         Customer actual = customerApi().getCustomer(expected.getId()).as(Customer.class);
         assertEquals(actual.getId(), expected.getId());
         assertEquals(actual.getName(), expected.getName());
@@ -78,19 +76,19 @@ public class CustomerApiSteps {
     /** Checks that the customer appears in GET /customers. */
     @Then("Verify customer appears in the customer list")
     public void appearsInList() {
-        assertTrue(listedIds().contains(context.getCustomer().getId()), "Customer missing from list");
+        assertTrue(listedIds().contains(ScenarioContext.customer.get().getId()), "Customer missing from list");
     }
 
     /** Checks that the customer no longer appears in GET /customers. */
     @Then("Verify customer no longer appears in the customer list")
     public void absentFromList() {
-        assertFalse(listedIds().contains(context.getCustomer().getId()), "Deleted customer still listed");
+        assertFalse(listedIds().contains(ScenarioContext.customer.get().getId()), "Deleted customer still listed");
     }
 
     /** Checks the status code of the last API call. */
     @Then("Verify API responds with status {int}")
     public void responseStatus(int status) {
-        Response response = context.getLastResponse();
+        Response response = ScenarioContext.lastResponse.get();
         assertEquals(response.getStatusCode(), status, response.getBody().asString());
     }
 

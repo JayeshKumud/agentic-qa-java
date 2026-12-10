@@ -25,7 +25,7 @@ import java.util.function.Supplier;
  */
 public class TestSession {
 
-    /** The session of the scenario running on each thread, so static code finds it; the only ThreadLocal. */
+    /** The session of the scenario running on each thread, so static code finds it. */
     private static final ThreadLocal<TestSession> CURRENT = new ThreadLocal<>();
 
     /** The trace and video kept when the session closed; null if not kept. */
@@ -49,7 +49,7 @@ public class TestSession {
         this.scenarioName = name;
     }
 
-    /** Keeps an object for the scenario, so static code finds it with {@link #kept} (ScenarioContext does this). */
+    /** Keeps an object for the scenario, so static code finds it with {@link #kept} (WindowNavigator does this). */
     public synchronized <T> void keep(Class<T> type, T object) {
         kept.put(type, type.cast(object));
     }

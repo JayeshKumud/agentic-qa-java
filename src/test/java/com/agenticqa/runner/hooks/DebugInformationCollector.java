@@ -25,7 +25,7 @@ public class DebugInformationCollector {
                 info.append("Page URL: ").append(page.url()).append('\n')
                         .append("Page title: ").append(page.title()).append('\n');
             }
-            Response response = ScenarioContext.current().getLastResponse();
+            Response response = ScenarioContext.lastResponse.get();
             if (response != null) {
                 String body = response.asString();
                 if (body.length() > MAX_BODY) body = body.substring(0, MAX_BODY) + "... (cut)";
