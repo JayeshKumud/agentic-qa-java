@@ -36,7 +36,8 @@ import java.util.stream.Collectors;
 
 /**
  * Before/after hooks of every scenario and step. @Before runs lowest order first (1 bindSession, 2 checkTags,
- * 3 setUpBaseData); @After runs highest first (7 evidence, 6 debug info, 5 video, 4 closeBrowser, 1 teardownData).
+ * 3 setUpBaseData); @After runs highest first (7 evidence, 6 debug info, 5 video, 4 closeBrowser, 1 teardownData,
+ * 0 clearCreatedUnits).
  */
 @Slf4j
 public class TestInitializeHooks {
@@ -234,6 +235,12 @@ public class TestInitializeHooks {
         long testEndTime = System.currentTimeMillis();
         float duration = (float) ((testEndTime - featureStartTime) / 1000.0);
         testResultUpdated(scenario, duration);
+    }
+
+    /** Empties {@code ScenarioContext.createdUnits}, so the next scenario on this pooled thread starts empty. Runs last. */
+    @After(order = 0)
+    public void clearCreatedUnits() {
+        ScenarioContext.createdUnits.remove();
     }
 
     public void testResultUpdated(Scenario scenario, float duration) {

@@ -2,12 +2,14 @@ package com.agenticqa.runner;
 
 import com.agenticqa.apis.model.Customer;
 import com.agenticqa.apis.model.Unique;
+import com.agenticqa.apis.model.UnitCall;
 import com.agenticqa.core.TestSession;
 import com.agenticqa.mq.MqMessage;
 import io.restassured.response.Response;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -17,6 +19,13 @@ import java.util.Objects;
  * scenario, so nothing is cleared; static code uses {@link #current()}. Framework state is in {@link TestSession}.
  */
 public class ScenarioContext {
+
+    /**
+     * The units the scenario created, per thread: used as {@code ScenarioContext.createdUnits.set(list)} and
+     * {@code .get()}. Cucumber runs a scenario on one thread; {@code TestInitializeHooks.clearCreatedUnits} empties it
+     * after each scenario, so a pooled thread starts the next one empty.
+     */
+    public static final ThreadLocal<List<UnitCall>> createdUnits = ThreadLocal.withInitial(LinkedList::new);
 
     /** The customer the scenario is working with ("the customer" in feature files), for GUI and API steps alike. */
     private Customer customer;
