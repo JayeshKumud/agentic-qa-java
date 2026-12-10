@@ -5,7 +5,11 @@ import com.agenticqa.pages.femodule.HomePage;
 import com.agenticqa.pages.PageComponent;
 import com.agenticqa.pages.Window;
 import com.agenticqa.pages.shared.WindowNavigator;
+import com.microsoft.playwright.Page;
+import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
+
+import static com.agenticqa.healing.HealingAssertions.assertThat;
 
 /**
  * Steps for the shared buttons ({@link CommonActions}), on the current window; log out goes to the home window first.
@@ -24,6 +28,17 @@ public class CommonSteps {
     public void openHelp() {
         PageComponent current = windows.current();
         CommonActions.openHelp(current.window(), current.healer());
+    }
+
+    /**
+     * Opens help from the current window (waits for the new page to load) and checks its h1 header, waiting until it
+     * shows the text: {@code Then Verify help page opens with header "Help"}. The scenario stays put.
+     */
+    @Then("Verify help page opens with header {string}")
+    public void helpPageOpensWithHeader(String expected) {
+        PageComponent current = windows.current();
+        Page help = CommonActions.openHelp(current.window(), current.healer());
+        assertThat(help.locator("h1").first()).hasText(expected);
     }
 
     /** Goes to the home window (the only one with log out), logs out and checks the login page. */
