@@ -9,6 +9,7 @@ import com.agenticqa.core.TestSession;
 import com.agenticqa.reporting.HealingReportPlugin;
 import com.agenticqa.reporting.TestExecutionResult;
 import com.agenticqa.pages.PageComponentFactory;
+import com.agenticqa.pages.Screenshot;
 import com.agenticqa.pages.shared.WindowNavigator;
 import com.agenticqa.healing.ElementLookup;
 import com.agenticqa.healing.HealEvent;
@@ -121,6 +122,7 @@ public class TestInitializeHooks {
                 byte[] screenshot = PageComponentFactory.takeScreenshot(false);   // the visible part, after every step
 
                 scenario.attach(screenshot, "image/png", screenshotName);
+                Screenshot.takeScreenshot();   // full page, to Allure
             } catch (Exception e) {
                 log.error("Failed to take screenshot: {}", e.getMessage());
             }
