@@ -95,13 +95,14 @@ public class LoginPage implements PageComponent {
         return this;
     }
 
-    /** Waits for the login page, signs in and returns the checked home page. */
-    public HomePage signIn(String username, String password) {
+    /**
+     * Waits for the login page and signs in; the caller checks the next page: {@code pages.home().verifyDisplayed()}.
+     */
+    public void signIn(String username, String password) {
         verifyDisplayed(); // waits for the login page (title, sign in button), so no lookup runs mid-redirect
         usernameInput().fill(username);
         passwordInput().fill(password);
         signInButton().click();
         page.waitForLoadState();
-        return new HomePage(page, healer).verifyDisplayed();
     }
 }

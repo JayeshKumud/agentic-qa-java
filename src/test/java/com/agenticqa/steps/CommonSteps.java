@@ -3,6 +3,7 @@ package com.agenticqa.steps;
 import com.agenticqa.pages.shared.CommonActions;
 import com.agenticqa.pages.femodule.HomePage;
 import com.agenticqa.pages.PageComponent;
+import com.agenticqa.pages.Pages;
 import com.agenticqa.pages.Window;
 import com.agenticqa.pages.shared.WindowNavigator;
 import com.microsoft.playwright.Page;
@@ -17,10 +18,12 @@ import static com.agenticqa.healing.HealingAssertions.assertThat;
 public class CommonSteps {
 
     private final WindowNavigator windows;
+    private final Pages pages;
 
-    /** Pico injects the window navigator. */
-    public CommonSteps(WindowNavigator windows) {
+    /** Pico injects the window navigator and the scenario's page objects. */
+    public CommonSteps(WindowNavigator windows, Pages pages) {
         this.windows = windows;
+        this.pages = pages;
     }
 
     /** Clicks help in the current window and waits until the help page has loaded; the scenario stays put. */
@@ -46,6 +49,7 @@ public class CommonSteps {
     public void logout() {
         HomePage home = windows.switchToWindow(Window.HOME);
         CommonActions.logout(home);
+        pages.login().verifyDisplayed();
     }
 
     /** Clicks the keyboard shortcuts button of the current window: {@code When I open the keyboard shortcuts}. */

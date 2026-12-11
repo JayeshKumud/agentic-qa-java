@@ -1,7 +1,6 @@
 package com.agenticqa.pages.shared;
 
 import com.agenticqa.pages.femodule.HomePage;
-import com.agenticqa.pages.femodule.LoginPage;
 import com.agenticqa.Config;
 import com.agenticqa.healing.Healer;
 import com.agenticqa.healing.HealingPage;
@@ -28,10 +27,9 @@ public final class CommonActions {
         new SharedElements(page, healer).keyboardShortcutsButton.click();
     }
 
-    /** Logs out from the home page and returns the checked login page. */
-    public static LoginPage logout(HomePage home) {
+    /** Logs out from the home page; the caller checks the next page: {@code pages.login().verifyDisplayed()}. */
+    public static void logout(HomePage home) {
         home.shared().logoutButton.click();
-        return new LoginPage(home.window(), home.healer()).verifyDisplayed();
     }
 
     /** Waits up to ui.waits.assertionMs for an element to be visible, else fails with a TestNG message naming it. */
