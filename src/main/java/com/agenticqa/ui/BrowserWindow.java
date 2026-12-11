@@ -1,5 +1,6 @@
 package com.agenticqa.ui;
 
+import com.agenticqa.Config;
 import com.google.gson.JsonObject;
 import com.microsoft.playwright.CDPSession;
 import com.microsoft.playwright.Page;
@@ -11,8 +12,9 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * Maximizes a page's window and makes the page fill it: {@code BrowserWindow.maximize(page)}, {@code resize(page)}.
- * Uses the Chrome DevTools Protocol, so chromium only; other browsers log a note.
+ * Maximizes a page's window and makes the page fill it: {@code BrowserWindow.maximize(page)}, {@code resize(page)};
+ * gives it a fixed size: {@code resize(page, 1280, 720)}.
+ * Uses the Chrome DevTools Protocol, so chromium and edge only; other browsers log a note.
  */
 public final class BrowserWindow {
 
@@ -39,6 +41,27 @@ public final class BrowserWindow {
         boolean maximized = "maximized".equals(windowState(page));
         page.setViewportSize(width, height);
         if (maximized) setWindowState(page, "maximized");
+    }
+
+    /**
+     * Gives the page's window the size width x height, restoring it to normal first (Chrome refuses to resize a
+     * maximized, minimized or fullscreen window), and makes a fixed-size page fill it. Headless has no real window,
+     * so there the page itself gets width x height.
+     */
+    public static void resize(Page page, int width, int height) {
+        if (Config.isHeadless()) {
+            page.setViewportSize(width, height);
+            return;
+        }
+        int[] frame = frame(page);
+        JsonObject normal = new JsonObject();
+        normal.addProperty("windowState", "normal");
+        setWindowBounds(page, normal, "normal");
+        JsonObject size = new JsonObject();
+        size.addProperty("width", width);
+        size.addProperty("height", height);
+        setWindowBounds(page, size, width + "x" + height);
+        if (page.viewportSize() != null) page.setViewportSize(width - frame[0], height - frame[1]);
     }
 
     /** The page's window frame, measured on first use, while the window still has the size Playwright gave it. */
@@ -71,11 +94,16 @@ public final class BrowserWindow {
     }
 
     private static void setWindowState(Page page, String state) {
+        JsonObject bounds = new JsonObject();
+        bounds.addProperty("windowState", state);
+        setWindowBounds(page, bounds, state);
+    }
+
+    /** Sends one Browser.setWindowBounds; Chrome takes either a window state or a size per call, not both. */
+    private static void setWindowBounds(Page page, JsonObject bounds, String what) {
         try {
             CDPSession session = page.context().newCDPSession(page);
             try {
-                JsonObject bounds = new JsonObject();
-                bounds.addProperty("windowState", state);
                 JsonObject params = new JsonObject();
                 params.addProperty("windowId", windowId(session));
                 params.add("bounds", bounds);
@@ -84,7 +112,7 @@ public final class BrowserWindow {
                 session.detach();
             }
         } catch (PlaywrightException e) {
-            System.out.println("[BROWSER] could not set the window " + state + " (chromium only): "
+            System.out.println("[BROWSER] could not set the window " + what + " (chromium and edge only): "
                     + e.getMessage().lines().findFirst().orElse(""));
         }
     }

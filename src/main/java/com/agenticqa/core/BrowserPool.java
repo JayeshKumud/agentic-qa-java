@@ -53,14 +53,19 @@ public final class BrowserPool {
         String name = Config.getBrowser().toLowerCase();
         Playwright playwright = Playwright.create();
         BrowserType type = switch (name) {
+            case "chromium", "edge" -> playwright.chromium();
             case "firefox" -> playwright.firefox();
             case "webkit" -> playwright.webkit();
-            default -> playwright.chromium();
+            default -> {
+                playwright.close();
+                throw new IllegalArgumentException("ui.browser=" + name + ": use chromium, edge, firefox or webkit");
+            }
         };
         BrowserType.LaunchOptions launch = new BrowserType.LaunchOptions()
                 .setHeadless(Config.isHeadless())
                 .setSlowMo(Config.getSlowMoMs());
-        if (name.equals("chromium")) {
+        if (name.equals("edge")) launch.setChannel("msedge"); // the installed Microsoft Edge, not a download
+        if (name.equals("chromium") || name.equals("edge")) {
             List<String> args = new ArrayList<>(List.of("--disable-dev-shm-usage")); // needed inside containers
             if (maximized()) args.add("--start-maximized");
             launch.setArgs(args);
