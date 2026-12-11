@@ -81,6 +81,15 @@ public interface PageComponent {
                 + (names.isEmpty() ? "none" : String.join(", ", names)));
     }
 
+    /**
+     * The scenario's page objects, as steps get them: {@code pages().home()} is the same object as {@code pages.home()}.
+     * Works only while a scenario runs. A page of another window ({@code pages().price()}) must be opened with
+     * WindowNavigator first, else it is created on the first window.
+     */
+    default Pages pages() {
+        return new Pages(TestSession.current());
+    }
+
     /** The shared elements (dropdown, help, text buttons) of this page's window. */
     default SharedElements shared() {
         return new SharedElements(window(), healer());
